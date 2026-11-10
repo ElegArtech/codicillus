@@ -475,6 +475,12 @@ export const notes = pgTable(
 		 * parcours, dit en JSONPath. Elle se lit, elle ne se pose pas.
 		 */
 		liensInternes: jsonb('liens_internes'),
+		/**
+		 * L'EXTRAIT DU CORPS DE RÉFÉRENCE, gardé pour que les listes ne relisent pas le
+		 * corps entier (migration `024`). La base le remet à `null` dès que le corps
+		 * change ; `extraitsDesLignes()` le recalcule à la lecture suivante.
+		 */
+		extrait: text('extrait'),
 		typeDeNoteId: uuid('type_de_note_id')
 			.notNull()
 			.references(() => typesDeNote.id, { onDelete: 'restrict' }),

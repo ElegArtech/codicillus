@@ -21,7 +21,7 @@
  * dossier ne pouvait sans cela être créé de nulle part.
  */
 import { error } from '@sveltejs/kit';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Base } from '../base/acces';
 import {
 	comptes,
@@ -52,7 +52,10 @@ import { identifiantLisible } from '../rangement/adresses';
 import {
 	dateCourteDInstant,
 	dateCourteDIso,
+	colonnesDeListe,
+	CORPS_OPERATIONNEL_PRESENT,
 	extraitDuCorps,
+	extraitsDesLignes,
 	joursEcoules,
 	lireCheminsDeDossier,
 	lireSeuils,
@@ -452,6 +455,8 @@ export interface LigneDeNote {
 	readonly consultations: number;
 	readonly signetAdresse: string | null;
 	readonly signetAjouteLe: string | null;
+	/** L'extrait déjà connu ; absent, il se calcule sur `corpsReference`. */
+	readonly extrait?: string;
 }
 
 export interface VoisinesDeNote {
@@ -484,7 +489,7 @@ export function noteDepuisLigne(
 	const rendu: Record<string, unknown> = {
 		id: ligne.identifiant,
 		titre: ligne.titre,
-		extrait: extraitDuCorps(ligne.corpsReference),
+		extrait: ligne.extrait ?? extraitDuCorps(ligne.corpsReference),
 		type: ligne.typeNom as TypeDeNote,
 		univers: ligne.universNom,
 		domaine: ligne.domaineNom,
@@ -528,19 +533,26 @@ export function noteDepuisLigne(
 export async function lireNotesLisibles(
 	base: Base,
 	perimetre: Perimetre,
-	contexte: ContexteDeLecture
+	contexte: ContexteDeLecture,
+	/**
+	 * LE DOMAINE, quand la page n'en montre qu'un. Sans lui, la page d'un dossier
+	 * servait toutes les notes de l'instance pour n'en afficher que quelques-unes.
+	 */
+	domaineId?: string
 ): Promise<readonly Note[]> {
 	const autorises = perimetre.tout ? null : [...perimetre.dossiers];
 	if (autorises !== null && autorises.length === 0) return [];
 
-	const filtre = autorises === null ? undefined : inArray(notes.dossierId, autorises);
+	const filtre = and(
+		autorises === null ? undefined : inArray(notes.dossierId, autorises),
+		domaineId === undefined ? undefined : eq(notes.domaineId, domaineId)
+	);
 
 	const lignes = await base
 		.select({
 			identifiant: notes.identifiant,
 			titre: notes.titre,
-			corpsReference: notes.corpsReference,
-			corpsOperationnel: notes.corpsOperationnel,
+			...colonnesDeListe,
 			typeNom: typesDeNote.nom,
 			typeFicheNom: typesDeFiche.nom,
 			universNom: univers.nom,
@@ -566,10 +578,22 @@ export async function lireNotesLisibles(
 
 	const voisines: VoisinesDeNote = {
 		chemins: await lireCheminsDeDossier(base),
-		etiquettes: await lireEtiquettesLisibles(base, autorises),
-		piecesJointes: await lirePiecesJointesLisibles(base, autorises)
+		etiquettes: await lireEtiquettesLisibles(base, filtre),
+		piecesJointes: await lirePiecesJointesLisibles(base, filtre)
 	};
-	return lignes.map((ligne) => noteDepuisLigne(ligne, voisines, contexte));
+	const extraits = await extraitsDesLignes(base, lignes);
+	return lignes.map((ligne) =>
+		noteDepuisLigne(
+			{
+				...ligne,
+				corpsReference: null,
+				corpsOperationnel: ligne.aOperationnel ? CORPS_OPERATIONNEL_PRESENT : null,
+				extrait: extraits.get(ligne.identifiant) ?? ''
+			},
+			voisines,
+			contexte
+		)
+	);
 }
 
 /**
@@ -580,14 +604,14 @@ export async function lireNotesLisibles(
  */
 async function lireEtiquettesLisibles(
 	base: Base,
-	autorises: readonly string[] | null
+	filtre: SQL | undefined
 ): Promise<ReadonlyMap<string, readonly string[]>> {
 	const lignes = await base
 		.select({ noteIdentifiant: notes.identifiant, libelle: etiquettes.libelle })
 		.from(etiquettesDeNote)
 		.innerJoin(notes, eq(etiquettesDeNote.noteId, notes.id))
 		.innerJoin(etiquettes, eq(etiquettesDeNote.etiquetteId, etiquettes.id))
-		.where(autorises === null ? undefined : inArray(notes.dossierId, autorises));
+		.where(filtre);
 
 	const par = new Map<string, string[]>();
 	for (const ligne of lignes) {
@@ -606,15 +630,13 @@ async function lireEtiquettesLisibles(
  */
 async function lirePiecesJointesLisibles(
 	base: Base,
-	autorises: readonly string[] | null
+	filtre: SQL | undefined
 ): Promise<ReadonlyMap<string, number>> {
 	/* LE FILTRE EST CONSTRUIT PAR LE BÂTISSEUR, PAS ÉCRIT EN SQL, et c'est un défaut mesuré
 	   qui l'impose : un tableau interpolé dans un modèle `sql` est développé en TUPLE —
 	   `any(($1, $2, …))` —, que PostgreSQL refuse. Le symptôme est un 500 à la première
 	   adresse servie, et il n'apparaît qu'avec un périmètre non total. `inArray()` rend un
 	   seul paramètre de tableau, donc une requête que le dialecte accepte. */
-	const filtre = autorises === null ? undefined : inArray(notes.dossierId, autorises);
-
 	const lignes = await base
 		.select({
 			identifiant: notes.identifiant,
