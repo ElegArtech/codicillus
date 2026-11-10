@@ -233,7 +233,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	   modification se compte sur la même ligne de l'écran. Un second `new Date()`
 	   pourrait tomber de l'autre côté d'une frontière de jour. */
 	const maintenant = acces.contexte.maintenant;
-	const notesLisibles = await lireNotesLisibles(base, acces.perimetre, acces.contexte);
+	const notesLisibles = await lireNotesLisibles(base, acces.perimetre, acces.contexte, domaine.id);
 
 	return {
 		vecteur: {

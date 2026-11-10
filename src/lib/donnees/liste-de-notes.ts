@@ -61,7 +61,13 @@ import {
 	type OrdreDeListe,
 	type RetenuesDeFacette
 } from '../liste/facettes';
-import { joursEcoules, type ContexteDeLecture } from './lecture';
+import {
+	colonnesDeListe,
+	CORPS_OPERATIONNEL_PRESENT,
+	extraitsDesLignes,
+	joursEcoules,
+	type ContexteDeLecture
+} from './lecture';
 import { cheminAffiche, noteDepuisLigne, segmentsAffiches, type LigneDeDossier } from './rangement';
 import type { IdentifiantNote, Note } from '../../../seeds/corpus';
 
@@ -455,11 +461,7 @@ async function lireLaPage(
 			id: notes.id,
 			identifiant: notes.identifiant,
 			titre: notes.titre,
-			corpsReference: notes.corpsReference,
-			/* LE CORPS OPÉRATIONNEL N'EST PLUS RAPPORTÉ : `noteDepuisLigne()` n'en teste
-			   que la nullité pour poser `operationnel`. Un document entier par note pour
-			   une comparaison à `null`, c'était le quart des octets lus. */
-			aOperationnel: sql<boolean>`${notes.corpsOperationnel} is not null`,
+			...colonnesDeListe,
 			typeNom: typesDeNote.nom,
 			typeFicheNom: typesDeFiche.nom,
 			universNom: univers.nom,
@@ -494,14 +496,18 @@ async function lireLaPage(
 		piecesJointes: await piecesJointesDesNotes(base, identifiantsInternes)
 	};
 
+	const extraits = await extraitsDesLignes(base, ordonnees);
+
 	return {
 		notes: ordonnees.map((ligne) =>
 			noteDepuisLigne(
 				{
 					...ligne,
+					corpsReference: null,
 					/* Le marqueur porte EXACTEMENT ce que la requête rapporte : la
 					   présence, pas le contenu. */
-					corpsOperationnel: ligne.aOperationnel ? CORPS_OPERATIONNEL_PRESENT : null
+					corpsOperationnel: ligne.aOperationnel ? CORPS_OPERATIONNEL_PRESENT : null,
+					extrait: extraits.get(ligne.identifiant) ?? ''
 				},
 				voisines,
 				demande.contexte
@@ -513,9 +519,6 @@ async function lireLaPage(
 		}))
 	};
 }
-
-/** Voir `lireLaPage()` : `noteDepuisLigne()` ne LIT jamais ce corps, il le compare à `null`. */
-const CORPS_OPERATIONNEL_PRESENT: unknown = Object.freeze({});
 
 /**
  * Les étiquettes des notes de la page, triées en français. LE TRI EST FAIT EN

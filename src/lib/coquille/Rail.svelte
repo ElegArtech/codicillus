@@ -1191,6 +1191,7 @@
 	class:rail--replie={replie}
 	class:rail--deplacement={elementDeplace !== null || cibleDeDepot !== null}
 	aria-label="Navigation principale"
+	data-sveltekit-preload-data="tap"
 >
 	<!-- LA CROIX DU TIROIR — rendue toujours, visible sous 1024 px seulement, où le
 	     rail est un tiroir. Le voile ferme aussi ; les deux gestes existent. -->

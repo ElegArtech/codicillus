@@ -216,6 +216,70 @@ export function extraitDuCorps(corps: unknown): string {
 	return (blanc > LONGUEUR_D_EXTRAIT * 0.66 ? coupe.slice(0, blanc) : coupe).trimEnd() + '…';
 }
 
+/**
+ * CE QU'UNE LISTE DE NOTES LIT À LA PLACE DES CORPS. Relire le corps entier de chaque
+ * note pour en tirer deux cents caractères coûtait, sur l'instance de recette, 43 Mo de
+ * JSON et près d'une seconde de calcul bloquant par page de dossier. La liste lit donc
+ * l'extrait gardé en base (migration `024`), le corps de Référence SEULEMENT quand cet
+ * extrait manque, et la seule PRÉSENCE du corps opérationnel.
+ */
+export const colonnesDeListe = {
+	extrait: notes.extrait,
+	corpsSansExtrait: sql<unknown>`case when ${notes.extrait} is null then ${notes.corpsReference} end`,
+	/* La version de la ligne garde la réécriture de l'extrait : un corps modifié entre
+	   la lecture et l'écriture n'hérite pas d'un extrait calculé sur l'ancien. */
+	versionDeLigne: sql<string>`${notes}.xmin::text`,
+	aOperationnel: sql<boolean>`${notes.corpsOperationnel} is not null`
+};
+
+/**
+ * Le marqueur d'un corps opérationnel présent : les projections n'en testent que la
+ * nullité, et la liste ne rapporte que cette présence.
+ */
+export const CORPS_OPERATIONNEL_PRESENT: unknown = Object.freeze({});
+
+interface LigneAExtrait {
+	readonly identifiant: string;
+	readonly extrait: string | null;
+	readonly corpsSansExtrait: unknown;
+	readonly versionDeLigne: string;
+}
+
+/** Au-delà, une seule instruction dépasserait la limite de paramètres de PostgreSQL. */
+const EXTRAITS_PAR_ECRITURE = 1000;
+
+/**
+ * L'EXTRAIT DE CHAQUE LIGNE, par identifiant de note. Celui que la base garde est repris
+ * tel quel ; celui qui manque — note neuve, corps modifié — est calculé ici, par
+ * `extraitDuCorps()`, puis gardé pour les lectures suivantes.
+ */
+export async function extraitsDesLignes(
+	base: Base,
+	lignes: readonly LigneAExtrait[]
+): Promise<ReadonlyMap<string, string>> {
+	const extraits = new Map<string, string>();
+	const aGarder: { identifiant: string; extrait: string; version: string }[] = [];
+	for (const ligne of lignes) {
+		if (ligne.extrait !== null) {
+			extraits.set(ligne.identifiant, ligne.extrait);
+			continue;
+		}
+		const extrait = extraitDuCorps(ligne.corpsSansExtrait);
+		extraits.set(ligne.identifiant, extrait);
+		aGarder.push({ identifiant: ligne.identifiant, extrait, version: ligne.versionDeLigne });
+	}
+	for (let debut = 0; debut < aGarder.length; debut += EXTRAITS_PAR_ECRITURE) {
+		const valeurs = aGarder
+			.slice(debut, debut + EXTRAITS_PAR_ECRITURE)
+			.map((g) => sql`(${g.identifiant}::text, ${g.extrait}::text, ${g.version}::text)`);
+		await base.execute(sql`
+			UPDATE notes AS n SET extrait = v.extrait
+			FROM (VALUES ${sql.join(valeurs, sql`, `)}) AS v (identifiant, extrait, version)
+			WHERE n.identifiant = v.identifiant AND n.extrait IS NULL AND n.xmin::text = v.version`);
+	}
+	return extraits;
+}
+
 /** Les univers, dans l'ordre que l'administrateur leur a donné (RG-STR-01). */
 export async function lireUnivers(base: Base): Promise<readonly Univers[]> {
 	const lignes = await base
@@ -364,8 +428,7 @@ export async function lireNotes(
 		.select({
 			identifiant: notes.identifiant,
 			titre: notes.titre,
-			corpsReference: notes.corpsReference,
-			corpsOperationnel: notes.corpsOperationnel,
+			...colonnesDeListe,
 			typeNom: typesDeNote.nom,
 			typeFicheNom: typesDeFiche.nom,
 			universNom: univers.nom,
@@ -402,6 +465,7 @@ export async function lireNotes(
 		lireEtiquettesParNote(base),
 		lirePiecesJointesParNote(base)
 	]);
+	const extraits = await extraitsDesLignes(base, lignes);
 
 	return lignes.map((n) => {
 		/* La fraîcheur se lit sur la dernière vérification, et à défaut sur la
@@ -411,7 +475,7 @@ export async function lireNotes(
 		const rendu: Record<string, unknown> = {
 			id: n.identifiant,
 			titre: n.titre,
-			extrait: extraitDuCorps(n.corpsReference),
+			extrait: extraits.get(n.identifiant) ?? '',
 			type: n.typeNom as TypeDeNote,
 			univers: n.universNom,
 			domaine: n.domaineNom,
@@ -428,7 +492,7 @@ export async function lireNotes(
 			pj: piecesParNote.get(n.identifiant) ?? 0,
 			brouillon: n.statut === 'brouillon',
 			visibilite: n.visibilite === 'publique' ? 'Publique' : 'Interne',
-			operationnel: n.corpsOperationnel !== null,
+			operationnel: n.aOperationnel,
 			etiquettes: etiquettesParNote.get(n.identifiant) ?? []
 		};
 		/* Trois clés OPTIONNELLES : omises quand la colonne est nulle, jamais posées
