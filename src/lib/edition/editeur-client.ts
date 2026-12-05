@@ -48,6 +48,8 @@ import { schemaDeLEditeur } from './schema';
 import { documentDepuisNoeud, noeudDepuisDocument } from './document';
 import { GABARITS, MARQUES_DE_LA_BARRE } from './constructions';
 import type { Document } from '../contenu/document';
+import { etatDesTaches, renouvelerLesIdsDeTache, type EtatDeTache } from '../contenu/taches';
+import { outilsDesTaches } from './taches-editeur';
 import { sourceDePieceJointeSure } from '../contenu/adresses-sures';
 import {
 	harmoniserLeBalisage,
@@ -116,6 +118,13 @@ export interface EditeurMonte {
 	remplacer(document: Document): void;
 	/** La zone est-elle vide de tout texte ? — ce que le témoin de sauvegarde lit. */
 	vide(): boolean;
+	/**
+	 * L'ÉTAT DES TÂCHES À L'OUVERTURE — que la soumission rapporte, pour que l'état coché
+	 * depuis la liste entre-temps ne soit pas écrasé (`fusionnerLesTaches`).
+	 */
+	ouverture(): Record<string, EtatDeTache>;
+	/** Reprend l'état d'ouverture d'un brouillon restauré. */
+	poserLOuverture(etat: Record<string, EtatDeTache>): void;
 	/** Démonte la vue et rend le nœud du gel à son état inerte. */
 	detruire(): void;
 }
@@ -129,6 +138,8 @@ export interface OptionsDeMontage {
 	surChangement?: () => void;
 	/** Dépose les octets avant que leur adresse interne entre dans le document. */
 	identifiantDeNote?: string;
+	/** La gestion des tâches est allumée : invite de date, pastilles, « Ajouter une date ». */
+	taches?: boolean;
 	deposerImage?: (fichier: File) => Promise<{ readonly src: string; readonly nom: string }>;
 }
 
@@ -411,6 +422,9 @@ export function monterLEditeur(
 
 	const doc = corps === null ? undefined : noeudDepuisDocument(corps);
 	const table = commandes(fenetre);
+	const outils = outilsDesTaches(schema, options.taches === true);
+	table.bloc['taches'] = outils.creer;
+	let ouverture = etatDesTaches(corps);
 	const baseEntree = baseKeymap['Enter'];
 
 	const liste = noeudDeSchema('listItem');
@@ -418,6 +432,8 @@ export function monterLEditeur(
 		schema,
 		...(doc === undefined ? {} : { doc }),
 		plugins: [
+			/* EN TÊTE : l'invite de date prend Entrée et Échap avant le clavier ordinaire. */
+			outils.plugin,
 			history(),
 			inputRules({
 				rules: [
@@ -460,10 +476,11 @@ export function monterLEditeur(
 				'Mod-i': toggleMark(marqueDeSchema('italic')),
 				'Mod-u': toggleMark(marqueDeSchema('underline')),
 				Enter: chainCommands(
+					outils.entree,
 					splitListItem(liste),
 					...(baseEntree === undefined ? [] : [baseEntree])
 				),
-				'Shift-Tab': liftListItem(liste),
+				'Shift-Tab': chainCommands(liftListItem(liste), outils.remonter),
 				Tab: goToNextCell(1),
 				'Mod-Enter': addRowAfter
 			}),
@@ -817,7 +834,9 @@ export function monterLEditeur(
 		 * lever ProseMirror. Le document passe d'abord par la porte unique.
 		 */
 		inserer: (document: Document) => {
-			const noeud = noeudDepuisDocument(document);
+			/* Un gabarit ou un plan repris est une COPIE : ses tâches reçoivent des `id` neufs. */
+			const pris = Object.keys(etatDesTaches(documentDepuisNoeud(vue.state.doc)));
+			const noeud = noeudDepuisDocument(renouvelerLesIdsDeTache(document, 'tous', pris));
 			const tranche = new Slice(noeud.content, 0, 0);
 			vue.dispatch(vue.state.tr.replaceSelection(tranche).scrollIntoView());
 			vue.focus();
@@ -835,7 +854,12 @@ export function monterLEditeur(
 			);
 		},
 		vide: () => documentEstVide(vue.state.doc),
+		ouverture: () => ouverture,
+		poserLOuverture: (etat) => {
+			ouverture = etat;
+		},
 		detruire: () => {
+			outils.detruire();
 			racine.removeEventListener('mousedown', auMousedown);
 			racine.removeEventListener('click', auClic);
 			menu.detruire();

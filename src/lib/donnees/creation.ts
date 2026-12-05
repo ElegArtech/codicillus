@@ -25,6 +25,7 @@ import { eq } from 'drizzle-orm';
 import type { Meilisearch } from 'meilisearch';
 import type { Base, ExecuteurDeBase } from '../base/acces';
 import { corpsVide } from '../contenu/corps-vide';
+import { renouvelerLesIdsDeTache } from '../contenu/taches';
 import { documentDepuisNoeud, noeudDepuisDocument } from '../edition/document';
 import {
 	champsDeTypeDeFiche,
@@ -602,7 +603,7 @@ export function corpsDeLaSaisie(corps: string, document: unknown = null): Docume
 	   l'éditeur sait le porter, `documentDepuisNoeud()` rend ce que ProseMirror
 	   RÉÉCRIT — jamais ce qu'on a reçu (règle 1 du format). */
 	if (document !== null && document !== undefined) {
-		return documentDepuisNoeud(noeudDepuisDocument(document));
+		return renouvelerLesIdsDeTache(documentDepuisNoeud(noeudDepuisDocument(document)), 'doublons');
 	}
 	return corps.trim().length === 0 ? corpsVide() : analyserMarkdown(corps);
 }
