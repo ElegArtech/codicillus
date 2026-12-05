@@ -5,11 +5,21 @@
  */
 import type { DateDeTache, TacheDatee } from './jours';
 
+/** La note d'une tâche de note — son nom, et le lien qui ouvre la note sur la tâche. */
+export interface NoteDeTache {
+	readonly identifiant: string;
+	readonly titre: string;
+	readonly registre: 'reference' | 'operationnel';
+	readonly adresse: string;
+}
+
 /** Une tâche telle que la page, l'accueil et un outil externe la lisent. */
 export interface TacheAffichee extends TacheDatee {
-	/** Unique dans la liste : `a:` suivi de l'identifiant pour une tâche autonome. */
+	/** Unique dans la liste : `a:` pour une tâche autonome, `n:` pour une tâche de note. */
 	readonly cle: string;
-	readonly origine: 'autonome';
+	readonly origine: 'autonome' | 'note';
+	/** La note qui porte la tâche, `null` pour une tâche autonome. */
+	readonly note?: NoteDeTache | null;
 	readonly id: string;
 	readonly titre: string;
 	readonly echeance: DateDeTache | null;

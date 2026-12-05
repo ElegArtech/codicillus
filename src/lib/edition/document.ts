@@ -111,7 +111,24 @@ export function noeudDepuisDocument(valeur: unknown): NoeudProseMirror {
  * @throws DocumentInvalide — l'éditeur a produit ce que le format refuse
  */
 export function documentDepuisNoeud(noeud: NoeudProseMirror): Document {
-	return analyserDocument(noeud.toJSON());
+	return analyserDocument(casesSansAttributsDeTache(noeud.toJSON()));
+}
+
+/**
+ * LA SEULE RÉÉCRITURE DE LA SORTIE. ProseMirror émet les quatre attributs de chaque case,
+ * nuls compris ; le format veut une SIMPLE CASE réduite à `checked`, pour que les notes
+ * d'avant les tâches gardent leur empreinte. Une case qui porte un `id` sort entière.
+ */
+function casesSansAttributsDeTache(valeur: unknown): unknown {
+	if (Array.isArray(valeur)) return valeur.map(casesSansAttributsDeTache);
+	if (valeur === null || typeof valeur !== 'object') return valeur;
+	const noeud = valeur as { type?: unknown; attrs?: Record<string, unknown>; content?: unknown };
+	const copie: Record<string, unknown> = { ...noeud };
+	if (noeud.type === 'taskItem' && noeud.attrs !== undefined && noeud.attrs['id'] === null) {
+		copie['attrs'] = { checked: noeud.attrs['checked'] };
+	}
+	if (noeud.content !== undefined) copie['content'] = casesSansAttributsDeTache(noeud.content);
+	return copie;
 }
 
 /**

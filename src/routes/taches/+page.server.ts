@@ -22,8 +22,15 @@ import {
 	supprimerUneTache,
 	type LecteurDeChamps
 } from '$lib/donnees/taches';
+import {
+	ecrireUneTacheDeNote,
+	renommerUneTacheDeNote,
+	TacheDeNoteIntrouvable,
+	type DesignationDeTacheDeNote
+} from '$lib/donnees/taches-de-note';
 import type { Identite } from '$lib/droits/resolution';
-import { aujourdhui } from '$lib/taches/jours';
+import { moteurPartage } from '$lib/recherche/acces';
+import { aujourdhui, estUneDateDeTache } from '$lib/taches/jours';
 import type { Actions, PageServerLoad } from './$types';
 
 async function ouvrir(locals: App.Locals): Promise<void> {
@@ -66,9 +73,69 @@ function agir<T>(
 	};
 }
 
+/**
+ * UNE TÂCHE DE NOTE est désignée par `note` (l'identifiant de la note), `registre` et
+ * `id`. Ses gestes passent par l'écriture ciblée ; elle ne se supprime que dans sa note.
+ */
+function tacheDeNote(lire: LecteurDeChamps): DesignationDeTacheDeNote | null {
+	const note = lire('note');
+	if (note === undefined || note === '') return null;
+	const id = lire('id') ?? '';
+	if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new ErreurDeTache(400, 'Tâche inconnue.');
+	return { note, registre: lire('registre') === 'operationnel' ? 'operationnel' : 'reference', id };
+}
+
+async function surUneNote(geste: () => Promise<void>): Promise<null> {
+	try {
+		await geste();
+		return null;
+	} catch (e) {
+		if (e instanceof TacheDeNoteIntrouvable) throw new ErreurDeTache(404, 'Tâche introuvable.');
+		throw e;
+	}
+}
+
+function echeanceSoumise(lire: LecteurDeChamps): string | null | undefined {
+	const brut = lire('echeance');
+	if (brut === undefined) return undefined;
+	if (brut === '') return null;
+	if (!estUneDateDeTache(brut)) throw new ErreurDeTache(400, 'La date doit s’écrire AAAA-MM-JJ.');
+	return brut;
+}
+
 export const actions: Actions = {
 	creer: agir((base, identite, lire) => creerUneTache(base, identite, lire)),
-	modifier: agir((base, identite, lire) => modifierUneTache(base, identite, lire)),
-	cocher: agir((base, identite, lire) => cocherUneTache(base, identite, lire)),
-	supprimer: agir((base, identite, lire) => supprimerUneTache(base, identite, lire))
+	modifier: agir(async (base, identite, lire) => {
+		const cible = tacheDeNote(lire);
+		if (cible === null) return modifierUneTache(base, identite, lire);
+		const maintenant = new Date();
+		const titre = lire('titre')?.trim();
+		const echeance = echeanceSoumise(lire);
+		if (titre !== undefined) {
+			if (titre === '' || titre.length > 500)
+				throw new ErreurDeTache(400, 'Le titre doit compter de 1 à 500 caractères.');
+			await surUneNote(() =>
+				renommerUneTacheDeNote(base, moteurPartage(), identite, cible, titre, maintenant)
+			);
+		}
+		if (echeance !== undefined) {
+			await surUneNote(() => ecrireUneTacheDeNote(base, identite, cible, { echeance }, maintenant));
+		}
+		return null;
+	}),
+	cocher: agir((base, identite, lire) => {
+		const cible = tacheDeNote(lire);
+		if (cible === null) return cocherUneTache(base, identite, lire);
+		const faite = lire('faite');
+		if (faite !== 'oui' && faite !== 'non')
+			throw new ErreurDeTache(400, 'Champ « faite » : oui ou non.');
+		return surUneNote(() =>
+			ecrireUneTacheDeNote(base, identite, cible, { faite: faite === 'oui' }, new Date())
+		);
+	}),
+	supprimer: agir((base, identite, lire) => {
+		if (tacheDeNote(lire) !== null)
+			throw new ErreurDeTache(400, 'Une tâche de note se supprime dans sa note.');
+		return supprimerUneTache(base, identite, lire);
+	})
 };

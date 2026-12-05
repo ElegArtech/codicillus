@@ -15,6 +15,7 @@ import type { Identite } from '../droits/resolution';
 import { FUSEAU_PAR_DEFAUT, formaterDateIso } from '../dates';
 import { estUneDateDeTache, JOURS_DES_TERMINEES, type DateDeTache } from '../taches/jours';
 import type { TacheAffichee } from '../taches/types';
+import { compterLesTachesDeMesNotesAFaire, lireLesTachesDeMesNotes } from './taches-de-note';
 
 export type { TacheAffichee } from '../taches/types';
 
@@ -76,7 +77,10 @@ export async function lireMesTaches(
 			)
 		)
 		.orderBy(sql`${taches.echeance} ASC NULLS LAST`, asc(taches.creeLe));
-	return lignes.map(tacheAutonome);
+	return [
+		...lignes.map(tacheAutonome),
+		...(await lireLesTachesDeMesNotes(base, identite, maintenant))
+	];
 }
 
 /** Le nombre du rail : tâches ouvertes en retard ou du jour. */
@@ -96,7 +100,7 @@ export async function compterLesTachesAFaire(
 				lte(taches.echeance, jour)
 			)
 		);
-	return ligne?.n ?? 0;
+	return (ligne?.n ?? 0) + (await compterLesTachesDeMesNotesAFaire(base, identite, jour));
 }
 
 /* ── Les saisies ─────────────────────────────────────────────────────────── */

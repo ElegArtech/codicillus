@@ -105,7 +105,11 @@
 			role="option"
 			aria-selected={rang === selection}
 			tabindex="-1"
-			onmouseenter={() => (selection = rang)}
+			onpointermove={(e) => {
+				/* Un mouvement réel de souris, jamais l'apparition de l'invite sous un doigt
+				   ou un pointeur immobile : sinon Entrée validerait un autre choix. */
+				if (e.pointerType === 'mouse') selection = rang;
+			}}
 			onclick={() => valider(rang)}
 			><span>{c.libelle}</span>{#if 'detail' in c}<span class="tc-invite__detail">{c.detail}</span
 				>{/if}</button

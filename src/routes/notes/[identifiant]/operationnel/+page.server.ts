@@ -21,6 +21,7 @@ import { error, fail } from '@sveltejs/kit';
 import { basePartagee } from '$lib/base/acces';
 import {
 	attesterLaResynchronisation,
+	CHAMP_TACHES_A_L_OUVERTURE,
 	enregistrerLeCorps,
 	resoudreLEditionDeLOperationnel,
 	supprimerLeRegistreOperationnel
@@ -28,6 +29,7 @@ import {
 import { lireSeuils } from '$lib/donnees/lecture';
 import { MESSAGE_INTROUVABLE } from '$lib/donnees/rangement';
 import { DocumentInvalide } from '$lib/contenu/document';
+import { etatDesTachesSoumis } from '$lib/contenu/taches';
 import { EditeurIncapable } from '$lib/edition/document';
 import { formaterDateFr } from '$lib/dates';
 import { moteurPartage } from '$lib/recherche/acces';
@@ -115,6 +117,7 @@ export const actions: Actions = {
 				identite: locals.identite,
 				contexte: lecture,
 				corpsSaisi: JSON.parse(saisi),
+				ouverture: etatDesTachesSoumis(formulaire.get(CHAMP_TACHES_A_L_OUVERTURE)),
 				maintenant: lecture.maintenant
 			});
 			if (!fait.trouve) error(404, MESSAGE_INTROUVABLE);

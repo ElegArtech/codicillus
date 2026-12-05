@@ -439,6 +439,8 @@ export interface OptionsDeLEditeur {
 	 * deux chemins qui ne se mélangent jamais.
 	 */
 	editeur?: () => unknown;
+	/** L'état des tâches à l'ouverture de l'éditeur, rapporté avec le corps. */
+	ouverture?: () => unknown;
 	/**
 	 * Le corps repris, en Markdown. Absent en création ; présent en modification,
 	 * sérialisé côté serveur par le convertisseur unique.
@@ -653,6 +655,9 @@ export function cablerLEditeur(
 			poserChamp(formulaire, 'corps-markdown', zone === null ? '' : texteDeLaZone(zone));
 		} else {
 			poserChamp(formulaire, 'corps', JSON.stringify(options.editeur()));
+			if (options.ouverture !== undefined) {
+				poserChamp(formulaire, 'taches-ouverture', JSON.stringify(options.ouverture()));
+			}
 		}
 		formulaire.requestSubmit();
 	};

@@ -186,6 +186,21 @@ export function cablerLesGestesDEdition(
 			app.dataset['meta'] = ouvert ? 'ferme' : 'ouvert';
 			ouvrirMeta.setAttribute('aria-expanded', ouvert ? 'false' : 'true');
 		});
+		/* LE PANNEAU OUVERT COUVRE LE BAS DE L'ÉCRAN, bouton « Enregistrer » compris : Échap
+		   ou un toucher hors du panneau le referment, sans quoi rien ne le refermait. */
+		const fermerMeta = (): void => {
+			app.dataset['meta'] = 'ferme';
+			ouvrirMeta.setAttribute('aria-expanded', 'false');
+		};
+		ecouter(app.ownerDocument, 'keydown', (evenement) => {
+			if ((evenement as KeyboardEvent).key === 'Escape' && app.dataset['meta'] === 'ouvert')
+				fermerMeta();
+		});
+		ecouter(app.ownerDocument, 'pointerdown', (evenement) => {
+			if (app.dataset['meta'] !== 'ouvert') return;
+			const cible = evenement.target as Element | null;
+			if (cible?.closest('.meta-panneau, #ouvrir-meta') === null) fermerMeta();
+		});
 	}
 
 	/* 4. LE MENU ÉTENDU — sa liste est masquée tant que `data-ouvert` n'est pas posé.

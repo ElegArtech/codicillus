@@ -86,11 +86,14 @@
 				: monterLEditeur(zone, data.corps, formulaire, {
 						surChangement: () => gestes?.signalerUneModification(),
 						identifiantDeNote: page.params['identifiant'] ?? '',
+						taches: (page.data as { taches?: unknown }).taches != null,
 						deposerImage: (fichier) =>
 							deposerImageDansLaNote(page.params['identifiant'] ?? '', fichier)
 					});
 		const defaireLEditeur = cablerLEditeur(formulaire, {
-			...(editeur === null ? {} : { editeur: () => editeur.document() })
+			...(editeur === null
+				? {}
+				: { editeur: () => editeur.document(), ouverture: () => editeur.ouverture() })
 		});
 		const defaireLesActions = cablerLOperationnel(formulaire, {
 			adresseDeLaNote: adresse,
