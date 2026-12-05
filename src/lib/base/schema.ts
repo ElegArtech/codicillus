@@ -397,6 +397,7 @@ export const parametres = pgTable('parametres', {
  * ERASÉ à l'exécution — le jeu de semence n'entre pas dans le graphe du serveur par là.
  */
 export const CLES_DE_PARAMETRE: Readonly<Record<keyof Configuration, string>> = Object.freeze({
+	gestionDesTaches: 'gestion_des_taches',
 	seuilFrais: 'seuil_frais',
 	seuilVieillissant: 'seuil_vieillissant',
 	validiteReference: 'validite_reference',
@@ -429,6 +430,8 @@ export const CLES_DE_PARAMETRE: Readonly<Record<keyof Configuration, string>> = 
  * son produit à sa place.
  */
 export const CONFIGURATION_PAR_DEFAUT: Readonly<Configuration> = Object.freeze({
+	/* Une option, donc éteinte tant qu'un administrateur ne l'allume pas. */
+	gestionDesTaches: false,
 	seuilFrais: 90,
 	seuilVieillissant: 180,
 	/* LES CINQ RÉGLAGES DU CYCLE DE VIVACITÉ. Les deux validités sont ce qu'une
@@ -475,6 +478,12 @@ export const notes = pgTable(
 		 * parcours, dit en JSONPath. Elle se lit, elle ne se pose pas.
 		 */
 		liensInternes: jsonb('liens_internes'),
+		/**
+		 * L'EXTRAIT DU CORPS DE RÉFÉRENCE, gardé pour que les listes ne relisent pas le
+		 * corps entier (migration `024`). La base le remet à `null` dès que le corps
+		 * change ; `extraitsDesLignes()` le recalcule à la lecture suivante.
+		 */
+		extrait: text('extrait'),
 		typeDeNoteId: uuid('type_de_note_id')
 			.notNull()
 			.references(() => typesDeNote.id, { onDelete: 'restrict' }),
@@ -1050,6 +1059,39 @@ export const requetesDeDocumentation = pgTable(
 	]
 );
 
+/**
+ * LES TÂCHES AUTONOMES — celles qui ne vivent dans aucune note (migration `025`). Une
+ * tâche de note reste dans le corps de sa note. `source` et `reference_externe` vont
+ * ensemble ou pas du tout, et le couple est unique par compte : un outil externe qui
+ * renvoie la même référence met à jour la tâche au lieu de la doubler.
+ */
+export const taches = pgTable(
+	'taches',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		compteId: uuid('compte_id')
+			.notNull()
+			.references(() => comptes.id, { onDelete: 'cascade' }),
+		titre: text('titre').notNull(),
+		echeance: date('echeance'),
+		faiteLe: timestamp('faite_le', { withTimezone: true }),
+		contexte: text('contexte'),
+		source: text('source'),
+		referenceExterne: text('reference_externe'),
+		creeLe: timestamp('cree_le', { withTimezone: true }).notNull().defaultNow(),
+		modifieLe: timestamp('modifie_le', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		check('taches_titre_longueur', sql`char_length(btrim(${t.titre})) BETWEEN 1 AND 500`),
+		check(
+			'taches_source_et_reference',
+			sql`(${t.source} IS NULL) = (${t.referenceExterne} IS NULL)`
+		),
+		unique('taches_reference_unique').on(t.compteId, t.source, t.referenceExterne),
+		index('taches_compte_idx').on(t.compteId, t.faiteLe, t.echeance)
+	]
+);
+
 export const evenementsDeRequete = pgTable(
 	'evenements_de_requete',
 	{
@@ -1073,6 +1115,7 @@ export const evenementsDeRequete = pgTable(
 export const schema = {
 	requetesDeDocumentation,
 	evenementsDeRequete,
+	taches,
 	comptes,
 	univers,
 	domaines,

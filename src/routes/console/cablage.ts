@@ -155,6 +155,7 @@ export async function envoyerAUneAction(
  * module reste sans dépendance vers le graphe du serveur.
  */
 const CHAMPS_DE_CONFIGURATION = {
+	gestionDesTaches: 'c-taches',
 	seuilFrais: 'c-frais',
 	seuilVieillissant: 'c-vieil',
 	/* LES CINQ RÉGLAGES DU CYCLE DE VIVACITÉ — `T-10`. Absents d'ici, leurs champs
@@ -189,6 +190,27 @@ export interface RefusDeConfiguration {
 /** Les trois formes de nœud que les réglages de `V-33` emploient. */
 type ChampDeConfiguration = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
+/**
+ * LA VALEUR D'UN RÉGLAGE, TELLE QUE L'ACTION LA LIT. Un interrupteur est une case à
+ * cocher : sa `value` ne bouge pas quand on le bascule, il se lit par `checked`, et
+ * l'action attend `oui` ou `non`, comme pour le sélecteur d'indisponibilité.
+ */
+export function valeurDuReglage(champ: ChampDeConfiguration): string {
+	if (champ instanceof HTMLInputElement && champ.type === 'checkbox') {
+		return champ.checked ? 'oui' : 'non';
+	}
+	return champ.value;
+}
+
+/** Repose une valeur relevée par `valeurDuReglage()`. */
+export function poserLeReglage(champ: ChampDeConfiguration, valeur: string): void {
+	if (champ instanceof HTMLInputElement && champ.type === 'checkbox') {
+		champ.checked = valeur === 'oui';
+		return;
+	}
+	champ.value = valeur;
+}
+
 export interface OptionsDeConfiguration {
 	/**
 	 * Appelé quand l'action REFUSE. Sans lui, le refus se perdait — le gestionnaire
@@ -215,10 +237,10 @@ export function cablerLaConfiguration(
 
 	const enregistrer = noeud<HTMLButtonElement>(racine, '#enregistrer');
 	const retablir = noeud<HTMLButtonElement>(racine, '#annuler');
-	const initiales = new Map(champs.map((c) => [c.id, c.value]));
+	const initiales = new Map(champs.map((c) => [c.id, valeurDuReglage(c)]));
 
 	const relire = (): void => {
-		const modifie = champs.some((c) => c.value !== initiales.get(c.id));
+		const modifie = champs.some((c) => valeurDuReglage(c) !== initiales.get(c.id));
 		if (enregistrer !== null) enregistrer.disabled = !modifie;
 		if (retablir !== null) retablir.hidden = !modifie;
 	};
@@ -231,7 +253,9 @@ export function cablerLaConfiguration(
 
 	if (retablir !== null) {
 		attaches.ecouter(retablir, 'click', () => {
-			for (const champ of champs) champ.value = initiales.get(champ.id) ?? champ.value;
+			for (const champ of champs) {
+				poserLeReglage(champ, initiales.get(champ.id) ?? valeurDuReglage(champ));
+			}
 			relire();
 		});
 	}
@@ -239,7 +263,7 @@ export function cablerLaConfiguration(
 	if (enregistrer !== null) {
 		attaches.ecouter(enregistrer, 'click', () => {
 			const charge: Record<string, string> = {};
-			for (const champ of champs) charge[champ.id] = champ.value;
+			for (const champ of champs) charge[champ.id] = valeurDuReglage(champ);
 			void envoyerAUneAction(enregistrer.ownerDocument, '?/enregistrer', charge).then((retour) => {
 				if (retour.succes) return;
 				/* Un refus rend `{ issue: 'valeurs-refusees', erreurs: [...] }`. Sans

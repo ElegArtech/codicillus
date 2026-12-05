@@ -164,6 +164,8 @@
 
 	const compteAffiche = $derived(compte ?? identite?.compte ?? COMPTE_VIDE);
 	const recentsAffiches = $derived(recents ?? identite?.recents ?? []);
+	/** L'entrée « Tâches » — absente quand l'option est éteinte. */
+	const tachesDuRail = $derived(identite?.taches ?? null);
 
 	const ecriture = $derived(role === 'admin' || droits !== 'lecture');
 	const admin = $derived(role === 'admin');
@@ -1191,6 +1193,7 @@
 	class:rail--replie={replie}
 	class:rail--deplacement={elementDeplace !== null || cibleDeDepot !== null}
 	aria-label="Navigation principale"
+	data-sveltekit-preload-data="tap"
 >
 	<!-- LA CROIX DU TIROIR — rendue toujours, visible sous 1024 px seulement, où le
 	     rail est un tiroir. Le voile ferme aussi ; les deux gestes existent. -->
@@ -1247,6 +1250,33 @@
 		<span class="recherche__txt">Rechercher…</span>
 		<kbd class="touche">⌘ K</kbd>
 	</a>
+
+	<!-- LES TÂCHES, AU-DESSUS DES UNIVERS : l'entrée reste visible quand les univers
+	     sont nombreux. Elle n'est émise que si l'option est allumée. Le nombre compte
+	     les retards et les tâches du jour ; zéro ne s'affiche pas. -->
+	{#if tachesDuRail !== null}
+		<a
+			class="rail__taches"
+			href={resolve('/taches')}
+			aria-current={page.route.id === '/taches' ? 'page' : undefined}
+			title="Tâches"
+			><svg
+				width="16"
+				height="16"
+				viewBox="0 0 16 16"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.5"
+				aria-hidden="true"
+				><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" /><path
+					d="M5.5 8.2l1.8 1.8 3.4-3.6"
+				/></svg
+			><span class="rail__taches-texte">Tâches</span>{#if tachesDuRail.aFaire > 0}<span
+					class="rail__taches-nombre"
+					aria-label={tachesDuRail.aFaire + ' à faire'}>{tachesDuRail.aFaire}</span
+				>{/if}</a
+		>
+	{/if}
 
 	<div class="rail__zone">
 		<div class="rail__titre etiq">Univers</div>

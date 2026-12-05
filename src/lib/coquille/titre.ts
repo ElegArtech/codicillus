@@ -24,6 +24,7 @@ const LIBELLES: Readonly<Record<string, string>> = {
 	'/indisponibilite': 'Maintenance',
 	'/recherche': 'Recherche',
 	'/mes-requetes': 'Mes requêtes de documentation',
+	'/taches': 'Tâches',
 	'/mes-requetes/[identifiant]': 'Mes requêtes de documentation',
 	'/importer': 'Import',
 	'/mon-profil': 'Mon profil',

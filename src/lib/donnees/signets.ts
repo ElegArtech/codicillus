@@ -47,8 +47,11 @@ import {
 import { niveauFraicheur } from '../fraicheur';
 import {
 	dateCourteDInstant,
+	colonnesDeListe,
+	CORPS_OPERATIONNEL_PRESENT,
 	dateCourteDIso,
 	extraitDuCorps,
+	extraitsDesLignes,
 	joursEcoules,
 	lireCheminsDeDossier,
 	lireEtiquettesParNote,
@@ -242,6 +245,8 @@ interface LigneDeNote {
 	readonly consultations: number;
 	readonly signetAdresse: string | null;
 	readonly signetAjouteLe: string | null;
+	/** L'extrait déjà connu ; absent, il se calcule sur `corpsReference`. */
+	readonly extrait?: string;
 }
 
 /**
@@ -262,7 +267,7 @@ export function noteDepuisLaLigne(
 	const rendu: Record<string, unknown> = {
 		id: ligne.identifiant,
 		titre: ligne.titre,
-		extrait: extraitDuCorps(ligne.corpsReference),
+		extrait: ligne.extrait ?? extraitDuCorps(ligne.corpsReference),
 		type: ligne.typeNom as TypeDeNote,
 		univers: ligne.universNom,
 		domaine: ligne.domaineNom,
@@ -316,8 +321,7 @@ export async function lireLesNotesDuDomaine(
 		.select({
 			identifiant: notes.identifiant,
 			titre: notes.titre,
-			corpsReference: notes.corpsReference,
-			corpsOperationnel: notes.corpsOperationnel,
+			...colonnesDeListe,
 			typeNom: typesDeNote.nom,
 			typeFicheNom: typesDeFiche.nom,
 			universNom: univers.nom,
@@ -345,7 +349,22 @@ export async function lireLesNotesDuDomaine(
 	const etiquettes = await lireEtiquettesParNote(base);
 	const pieces = await lirePiecesJointesParNote(base);
 
-	return lignes.map((l) => noteDepuisLaLigne(l, contexte, chemins, etiquettes, pieces));
+	const extraits = await extraitsDesLignes(base, lignes);
+
+	return lignes.map((l) =>
+		noteDepuisLaLigne(
+			{
+				...l,
+				corpsReference: null,
+				corpsOperationnel: l.aOperationnel ? CORPS_OPERATIONNEL_PRESENT : null,
+				extrait: extraits.get(l.identifiant) ?? ''
+			},
+			contexte,
+			chemins,
+			etiquettes,
+			pieces
+		)
+	);
 }
 
 export interface AccesAuxSignets {

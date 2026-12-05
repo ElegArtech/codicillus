@@ -40,6 +40,7 @@ const CAS_DE_REGIME: readonly { readonly chemin: string; readonly attendu: strin
 	{ chemin: '/guides/plan-de-reprise-volet-bases', attendu: 'resolution' },
 	{ chemin: '/importer', attendu: 'redirection' },
 	{ chemin: '/mon-profil', attendu: 'redirection' },
+	{ chemin: '/taches', attendu: 'redirection' },
 	{ chemin: '/console', attendu: 'redirection' },
 	{ chemin: '/console/comptes', attendu: 'redirection' },
 	{ chemin: '/notes/restaurer-une-sauvegarde-postgresql', attendu: 'resolution' },

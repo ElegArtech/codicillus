@@ -33,3 +33,22 @@ docker compose exec -T db pg_restore --list < "$JEU/base.dump" > /dev/null
 tar -tzf "$JEU/fichiers.tar.gz" > /dev/null
 (cd "$JEU" && sha256sum ./*.dump ./*.tar.gz > EMPREINTES)
 dire "Sauvegarde terminée : $JEU"
+
+# Rotation, après une sauvegarde relue : tout garder sur 24 h, puis la dernière de
+# chaque jour sur 7 jours, puis la dernière du dimanche, rien au-delà de 30 jours.
+# Réglable par l'environnement.
+CONSERVATION=${CODICILLUS_CONSERVATION_JOURS:-30}
+QUOTIDIENS=${CODICILLUS_QUOTIDIENS_JOURS:-7}
+AUJOURDHUI=$(date -u +%s)
+JOUR_PRECEDENT=""
+for d in $(ls -1r "$RACINE_SAUVEGARDES" | grep -E '^[0-9]{8}T[0-9]{6}Z-'); do
+  j=${d:0:8}
+  age=$(( (AUJOURDHUI - $(date -u -d "$j" +%s)) / 86400 ))
+  if (( age > CONSERVATION )) \
+    || { (( age >= 1 )) && [[ "$j" == "$JOUR_PRECEDENT" ]]; } \
+    || { (( age > QUOTIDIENS )) && [[ $(date -u -d "$j" +%u) -ne 7 ]]; }; then
+    dire "Rotation : suppression de $d"
+    rm -rf -- "${RACINE_SAUVEGARDES:?}/$d"
+  fi
+  JOUR_PRECEDENT=$j
+done

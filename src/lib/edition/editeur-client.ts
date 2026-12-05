@@ -49,7 +49,12 @@ import { documentDepuisNoeud, noeudDepuisDocument } from './document';
 import { GABARITS, MARQUES_DE_LA_BARRE } from './constructions';
 import type { Document } from '../contenu/document';
 import { sourceDePieceJointeSure } from '../contenu/adresses-sures';
-import { harmoniserLeBalisage, marquerLaMiseEnPage, texteFidele } from '../cablage/copie';
+import {
+	harmoniserLeBalisage,
+	marquerLaMiseEnPage,
+	separerLesLignes,
+	texteFidele
+} from '../cablage/copie';
 
 const schema = schemaDeLEditeur;
 
@@ -638,6 +643,7 @@ export function monterLEditeur(
 		state: etat,
 		clipboardSerializer: serialiseurDeCopie,
 		clipboardTextSerializer: texteDeLaCopie,
+		transformPastedHTML: separerLesLignes,
 		handlePaste: (vue, evenement) => {
 			const image = Array.from(evenement.clipboardData?.files ?? []).find((f) =>
 				f.type.startsWith('image/')
