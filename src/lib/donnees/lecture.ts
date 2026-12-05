@@ -957,6 +957,10 @@ export async function lireConfiguration(base: Base): Promise<Configuration> {
 	   serait fausse à la lettre si l'écriture posait une clé que cette lecture
 	   n'interroge pas. Une seule table de clés rend ce cas INÉCRIVABLE. */
 	return {
+		gestionDesTaches: booleen(
+			CLES_DE_PARAMETRE.gestionDesTaches,
+			CONFIGURATION_PAR_DEFAUT.gestionDesTaches
+		),
 		seuilFrais: nombre(CLES_DE_PARAMETRE.seuilFrais, CONFIGURATION_PAR_DEFAUT.seuilFrais),
 		seuilVieillissant: nombre(
 			CLES_DE_PARAMETRE.seuilVieillissant,

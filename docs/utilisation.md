@@ -48,6 +48,47 @@ Le signal concerne le registre affiché. La vivacité indique le temps écoulé 
 révision ; elle ne garantit pas l'exactitude du contenu. Un utilisateur habilité peut vérifier le
 registre après relecture. Les [règles détaillées](vivacite.md) expliquent le calcul et les seuils.
 
+## Gérer ses tâches
+
+La gestion des tâches est une option de l'instance, désactivée par défaut. L'administrateur
+l'active dans **Console → Configuration**, groupe « Tâches ». Désactivée, l'entrée « Tâches »
+de la navigation, le segment « À faire » de l'accueil et la page `/taches` disparaissent ; rien
+n'est effacé, et la réactiver retrouve les tâches et leurs dates.
+
+Une fois l'option active :
+
+- l'entrée **Tâches** apparaît en haut de la navigation, avec le nombre de tâches en retard ou
+  prévues aujourd'hui ;
+- l'accueil montre un segment **À faire** : trois tâches au plus, les retards d'abord, puis
+  celles du jour et des sept jours suivants. On y coche sur place et on y ajoute une tâche en
+  une ligne ;
+- la page **Tâches** réunit toutes les tâches ouvertes, groupées : En retard, Aujourd'hui,
+  Dans les 7 jours, Plus tard, Sans date. Cliquer sur le titre le renomme, cliquer sur la
+  pastille change la date. Une tâche cochée reste quelques secondes en place avec « Annuler »,
+  puis rejoint « Terminées récemment », qui garde trente jours.
+
+Chaque compte ne voit que ses propres tâches. « Aujourd'hui » se calcule dans le fuseau
+Europe/Paris, partout.
+
+### Synchroniser avec un outil externe
+
+La page `/taches` expose quatre actions de formulaire qu'un script authentifié appelle comme un
+navigateur : il se connecte par le formulaire de `/connexion`, garde le cookie de session, et
+envoie ses requêtes `POST` avec l'en-tête `Origin` de l'instance.
+
+| Action | Champs |
+|---|---|
+| `?/creer` | `titre`, `echeance` (AAAA-MM-JJ, vide pour aucune), `contexte`, `source` et `reference_externe` (ensemble ou pas du tout), `faite` (`oui` ou `non`, facultatif) |
+| `?/modifier` | `id`, puis les seuls champs à changer : `titre`, `echeance`, `contexte` |
+| `?/cocher` | `id`, `faite` (`oui` ou `non`) |
+| `?/supprimer` | `id` |
+
+Un `creer` dont le couple `source` et `reference_externe` existe déjà pour ce compte met la tâche
+à jour au lieu de la doubler. Le chargeur de la page (`/taches/__data.json`) rend pour chaque
+tâche `source`, `referenceExterne`, `faiteA` et `modifieLe`, ce qui permet au script de savoir
+ce qui a changé depuis son passage précédent. Une tâche qui porte une `source` ne se supprime pas
+depuis l'écran, puisqu'elle reviendrait au passage suivant ; le script, lui, peut la supprimer.
+
 ## Retrouver et relier les notes
 
 La recherche par mots-clés accepte des filtres selon le périmètre et les droits du compte.

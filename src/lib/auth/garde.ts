@@ -75,6 +75,8 @@ export const REGIMES: readonly { readonly prefixe: string; readonly regime: Regi
 	   régime, faute de quoi une adresse en dirait plus que l'autre du même corpus. */
 	{ prefixe: '/modelisation', regime: 'redirection' },
 	{ prefixe: '/bibliotheque', regime: 'redirection' },
+	/* Les tâches du compte : sans session, la connexion, puis la page. */
+	{ prefixe: '/taches', regime: 'redirection' },
 	/* Régime indiscernable — §5.5, `ADR-007`. Ces deux préfixes portent un IDENTIFIANT
 	   DE CORPUS : leur existence est elle-même l'information confidentielle. */
 	{ prefixe: '/notes', regime: 'resolution' },

@@ -391,6 +391,7 @@ export type ConfigurationReglableEnConsole = Pick<Configuration, ChampReglableEn
 
 export const CHAMPS_DE_CONFIGURATION: Readonly<Record<ChampReglableEnConsole, string>> =
 	Object.freeze({
+		gestionDesTaches: 'c-taches',
 		seuilFrais: 'c-frais',
 		seuilVieillissant: 'c-vieil',
 		/* LE CYCLE DE VIVACITÉ. Le suffixe de chaque identifiant est celui que
@@ -430,6 +431,7 @@ export function valeursDeConfigurationSaisies(
 	const drapeau = (champ: ChampReglableEnConsole): boolean => texte(champ) === 'oui';
 
 	return {
+		gestionDesTaches: drapeau('gestionDesTaches'),
 		seuilFrais: nombre('seuilFrais'),
 		seuilVieillissant: nombre('seuilVieillissant'),
 		validiteReference: nombre('validiteReference'),

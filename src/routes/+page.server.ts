@@ -18,6 +18,8 @@ import { compteursDeRequetes } from '$lib/donnees/requetes';
 import { basePartagee } from '$lib/base/acces';
 import { lireAccueil, lireLeTableauDeVivacite } from '$lib/donnees/accueil';
 import { lireConfiguration } from '$lib/donnees/lecture';
+import { lireMesTaches } from '$lib/donnees/taches';
+import { aujourdhui } from '$lib/taches/jours';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -85,8 +87,20 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const administrateur =
 		locals.identite.type === 'authentifie' && locals.identite.role === 'administrateur';
 
+	/* LE SEGMENT « À FAIRE » — seulement avec une session et l'option allumée. La vue
+	   choisit ses trois lignes elle-même : une tâche qu'on vient de cocher doit y
+	   rester le temps d'un « Annuler ». */
+	const aFaire =
+		locals.identite.type === 'authentifie' && config.gestionDesTaches
+			? {
+					jour: aujourdhui(maintenant),
+					taches: await lireMesTaches(base, locals.identite, maintenant)
+				}
+			: null;
+
 	return {
 		...accueil,
+		aFaire,
 		requetes: await compteursDeRequetes(base, locals.identite),
 		administrateur,
 		vivacites: tableau?.notes ?? [],
