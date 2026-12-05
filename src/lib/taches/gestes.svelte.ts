@@ -15,6 +15,8 @@ export const DUREE_DU_SURSIS = 5000;
 
 /** Les champs qui désignent une tâche pour les actions. */
 export function designation(tache: TacheAffichee): Record<string, string> {
+	if (tache.note)
+		return { note: tache.note.identifiant, registre: tache.note.registre, id: tache.id };
 	return { id: tache.id };
 }
 

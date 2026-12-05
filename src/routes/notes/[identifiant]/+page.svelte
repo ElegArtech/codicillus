@@ -28,6 +28,8 @@
 	import { cablerLesVideos, creerLeLecteurVideo } from '$lib/fichiers/videos';
 	import { cablerLesTableursIntegres } from '$lib/fichiers/tableurs-integres';
 	import { cablerLaLecture, cablerLaLoupe } from './cablage';
+	import { page } from '$app/state';
+	import { cablerLesTachesDeLaNote } from '$lib/taches/lecture-client';
 	import Dialogues from '../../../vues/V-40.svelte';
 	import '../../../vues/V-40.css';
 	import type { LibellesDeRelation } from '../../../../seeds/corpus';
@@ -133,7 +135,14 @@
 		const defaireLoupe = cablerLaLoupe(formulaire.ownerDocument);
 		const defaireTableurs = cablerLesTableursIntegres(formulaire);
 		const defaireVideos = cablerLesVideos(formulaire);
+		const defaireTaches = cablerLesTachesDeLaNote(formulaire, {
+			identifiant: data.lecture.note.id,
+			registre: data.lecture.registre,
+			ecriture: data.vecteur.droits === 'ecriture',
+			actives: (page.data as { taches?: unknown }).taches != null
+		});
 		return () => {
+			defaireTaches();
 			defaireSuppression();
 			defairePieces();
 			fermerLaVisionneuse(formulaire.ownerDocument);

@@ -103,6 +103,7 @@
 							brouillon?.signaler();
 						},
 						identifiantDeNote: page.params['identifiant'] ?? '',
+						taches: (page.data as { taches?: unknown }).taches != null,
 						deposerImage: (fichier) =>
 							deposerImageDansLaNote(page.params['identifiant'] ?? '', fichier)
 					});
@@ -122,7 +123,9 @@
 					? null
 					: { type: data.noteModifiee.typeFiche, proprietes: data.proprietesDeFiche },
 			surSaisie: () => gestes?.signalerUneModification(),
-			...(editeur === null ? {} : { editeur: () => editeur.document() })
+			...(editeur === null
+				? {}
+				: { editeur: () => editeur.document(), ouverture: () => editeur.ouverture() })
 		});
 		gestes = cablerLesGestesDEdition(formulaire, {
 			document: () => editeur?.document() ?? data.corps ?? DOCUMENT_VIDE,
@@ -144,6 +147,8 @@
 						cle: cleDeBrouillon(data.empreinteDuCompte, page.params['identifiant'] ?? ''),
 						document: () => editeur.document(),
 						remplacer: (document) => editeur.remplacer(document),
+						ouverture: () => editeur.ouverture(),
+						poserLOuverture: (etat) => editeur.poserLOuverture(etat),
 						enregistreeLe: data.enregistreeLe
 					});
 
