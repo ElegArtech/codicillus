@@ -21,6 +21,7 @@ import { lienSur, sourceDImageSure, sourceDePieceJointeSure } from './adresses-s
 import { identifiantLisible } from '../rangement/adresses';
 import {
 	analyserDocument,
+	estUneTache,
 	titres,
 	type Alerte,
 	type Bloc,
@@ -34,6 +35,7 @@ import {
 	type Marque,
 	type LigneDeTableau,
 	type Tableau,
+	type Tache,
 	type Texte,
 	type Titre
 } from './document';
@@ -205,6 +207,29 @@ const PARAGRAPHE_SELON_ENVELOPPE: Readonly<Record<Enveloppe, [string, string]>> 
 	cellule: ['', '']
 };
 
+/**
+ * Une case. La SIMPLE CASE garde le balisage d'avant, en lecture seule. La TÂCHE porte son
+ * `id` : la lecture d'une note l'active pour qui peut la modifier, et y attache la coche.
+ * L'échéance n'est écrite qu'en lecture interne, jamais pour un visiteur anonyme ; son texte
+ * relatif (« En retard de 2 j ») est calculé dans le navigateur, sur le jour de la lecture.
+ */
+function rendreCase(t: Tache, options: Rendu): string {
+	const contenu = rendreBlocs(t.content, 'tache', options);
+	const coche = t.attrs.checked ? ' checked' : '';
+	if (!estUneTache(t.attrs)) {
+		return `<li><input type="checkbox"${coche} disabled>${contenu}</li>`;
+	}
+	const id = echapper(t.attrs.id);
+	const echeance =
+		options.contexte === 'interne' && t.attrs.echeance !== null
+			? ` <span class="tc-pastille tc-pastille--futur" data-echeance="${t.attrs.echeance}">${t.attrs.echeance}</span>`
+			: '';
+	return (
+		`<li class="tache" id="tache-${id}" data-tache="${id}">` +
+		`<input type="checkbox"${coche} disabled aria-label="Tâche faite">${contenu}${echeance}</li>`
+	);
+}
+
 function rendreBlocs(blocs: readonly Bloc[], enveloppe: Enveloppe, options: Rendu): string {
 	return blocs.map((b) => rendreBloc(b, enveloppe, options)).join('');
 }
@@ -225,13 +250,7 @@ function rendreBloc(bloc: Bloc, enveloppe: Enveloppe, options: Rendu): string {
 			return `<ol>${bloc.content.map((e) => rendreElement(e, options)).join('')}</ol>`;
 		case 'taskList':
 			/* `V-14:1672` — la liste de tâches est une liste, marquée `.taches`. */
-			return `<ul class="taches">${bloc.content
-				.map(
-					(t) =>
-						`<li><input type="checkbox"${t.attrs.checked ? ' checked' : ''} disabled>` +
-						`${rendreBlocs(t.content, 'tache', options)}</li>`
-				)
-				.join('')}</ul>`;
+			return `<ul class="taches">${bloc.content.map((t) => rendreCase(t, options)).join('')}</ul>`;
 		case 'blockquote':
 			return rendreCitation(bloc, options);
 		case 'alerte':

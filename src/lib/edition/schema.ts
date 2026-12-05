@@ -154,7 +154,14 @@ const ATTRIBUTS_DU_FORMAT: Readonly<Record<string, NodeSpec['attrs']>> = {
 	orderedList: {},
 	listItem: {},
 	taskList: {},
-	taskItem: { checked: { default: false } },
+	/* `id`, `echeance` et `faiteLe` sont nuls sur une simple case ; la porte de sortie
+	   (`./document.ts`) les retire alors, pour que la case garde sa forme d'avant. */
+	taskItem: {
+		checked: { default: false },
+		id: { default: null },
+		echeance: { default: null },
+		faiteLe: { default: null }
+	},
 	table: {},
 	tableRow: {},
 	tableHeader: {},
@@ -235,6 +242,63 @@ const MARQUES_EN_PROPRE: Readonly<Record<string, MarkSpec>> = {
 	highlight: SURLIGNE
 };
 
+const ID_DE_TACHE = /^[A-Za-z0-9_-]{1,64}$/;
+const DATE_DE_TACHE = /^\d{4}-\d{2}-\d{2}$/;
+
+function lireAttribut(element: HTMLElement, nom: string, motif: RegExp): string | null {
+	const valeur = element.getAttribute(nom);
+	return valeur !== null && motif.test(valeur) ? valeur : null;
+}
+
+/**
+ * La case ÉCRITE et LUE avec ses trois attributs de tâche : sans eux, un copier-coller
+ * dans l'éditeur rendrait une simple case à la place d'une tâche. La forme reste celle
+ * que l'extension reconnaît — `li` marqué `taskItem`, la case, puis le contenu.
+ */
+const CASE_DE_TACHE: Pick<NodeSpec, 'parseDOM' | 'toDOM'> = {
+	parseDOM: [
+		{
+			tag: 'li[data-type="taskItem"]',
+			priority: 51,
+			getAttrs: (element) => {
+				const li = element as HTMLElement;
+				const id = lireAttribut(li, 'data-id', ID_DE_TACHE);
+				return {
+					checked: li.getAttribute('data-checked') === 'true',
+					id,
+					echeance: id === null ? null : lireAttribut(li, 'data-echeance', DATE_DE_TACHE),
+					faiteLe: id === null ? null : lireAttribut(li, 'data-faite-le', DATE_DE_TACHE)
+				};
+			}
+		}
+	],
+	toDOM: (noeud) => {
+		const a = noeud.attrs as {
+			checked: boolean;
+			id: string | null;
+			echeance: string | null;
+			faiteLe: string | null;
+		};
+		const attrs: Record<string, string> = {
+			'data-type': 'taskItem',
+			'data-checked': a.checked ? 'true' : 'false'
+		};
+		if (a.id !== null) attrs['data-id'] = a.id;
+		if (a.echeance !== null) attrs['data-echeance'] = a.echeance;
+		if (a.faiteLe !== null) attrs['data-faite-le'] = a.faiteLe;
+		return [
+			'li',
+			attrs,
+			[
+				'label',
+				{ contenteditable: 'false' },
+				['input', a.checked ? { type: 'checkbox', checked: 'checked' } : { type: 'checkbox' }]
+			],
+			['div', 0]
+		];
+	}
+};
+
 function specDeNoeud(nom: string): NodeSpec {
 	const source = schemaDesExtensions.nodes[nom];
 	if (source === undefined) {
@@ -244,8 +308,14 @@ function specDeNoeud(nom: string): NodeSpec {
 		);
 	}
 	const attrs = ATTRIBUTS_DU_FORMAT[nom];
+	const propre =
+		nom === 'taskItem'
+			? CASE_DE_TACHE
+			: nom === 'taskList'
+				? { toDOM: () => ['ul', { 'data-type': 'taskList', class: 'taches' }, 0] as const }
+				: {};
 	/* `attrs` non déclarés : le nœud n'en a aucun au format (doc, text). */
-	return attrs === undefined ? { ...source.spec } : { ...source.spec, attrs };
+	return attrs === undefined ? { ...source.spec, ...propre } : { ...source.spec, ...propre, attrs };
 }
 
 function specDeMarque(nom: string): MarkSpec {

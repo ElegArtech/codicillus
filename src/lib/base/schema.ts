@@ -479,6 +479,11 @@ export const notes = pgTable(
 		 */
 		liensInternes: jsonb('liens_internes'),
 		/**
+		 * LES ATTRIBUTS DES TÂCHES DES DEUX REGISTRES — colonne GÉNÉRÉE (migration `026`),
+		 * jamais écrite. Elle dit quelles notes portent des tâches sans relire leurs corps.
+		 */
+		tachesDeNote: jsonb('taches_de_note'),
+		/**
 		 * L'EXTRAIT DU CORPS DE RÉFÉRENCE, gardé pour que les listes ne relisent pas le
 		 * corps entier (migration `024`). La base le remet à `null` dès que le corps
 		 * change ; `extraitsDesLignes()` le recalcule à la lecture suivante.

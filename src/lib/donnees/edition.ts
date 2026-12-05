@@ -39,6 +39,12 @@ import {
 } from '../base/schema';
 import { analyserDocument, type Document } from '../contenu/document';
 import { analyserMarkdown, markdownDeFormulaire } from '../contenu/markdown';
+import {
+	etatDesTachesSoumis,
+	fusionnerLesTaches,
+	renouvelerLesIdsDeTache,
+	type EtatDeTache
+} from '../contenu/taches';
 import { identifiantLisible } from '../rangement/adresses';
 import {
 	cequeLEditeurNeSaitPasPorter,
@@ -431,6 +437,11 @@ export interface FicheSoumise {
 
 export interface CorpsSaisi {
 	readonly saisi: unknown;
+	/**
+	 * L'ÉTAT DES TÂCHES À L'OUVERTURE DE L'ÉDITEUR — pour chaque `id` qu'il n'a pas
+	 * changé, l'état en base l'emporte (`fusionnerLesTaches`). Absent : corps pris tel quel.
+	 */
+	readonly ouverture?: Record<string, EtatDeTache> | null;
 	/** Nie le retrait — voir `CorpsSoumis`, l'exclusion est portée par le type. */
 	readonly supprime?: undefined;
 }
@@ -532,6 +543,9 @@ function refuser(motif: string): LectureDuFormulaire {
 
 /** Le nom du champ qui porte le corps en Markdown. */
 export const CHAMP_CORPS_MARKDOWN = 'corps-markdown';
+
+/** L'état des tâches à l'ouverture de l'éditeur, que la soumission rapporte. */
+export const CHAMP_TACHES_A_L_OUVERTURE = 'taches-ouverture';
 
 /**
  * La lecture d'une soumission — fonction PURE, hors base et hors serveur, donc
@@ -642,9 +656,13 @@ export function lireLaModification(champs: ChampsSoumis): LectureDuFormulaire {
 	   d'elle-même — « aucun contenu vide : l'absence de contenu s'écrit par
 	   l'absence de la clé » (`ADR-003`). Un champ resté vide lève, et n'efface
 	   rien. */
-	let corps: { readonly saisi: unknown } | undefined;
-	if (lus.corps.etat === 'texte') corps = { saisi: JSON.parse(lus.corps.valeur) };
-	else if (lus.markdown.etat === 'texte') {
+	let corps: CorpsSaisi | undefined;
+	if (lus.corps.etat === 'texte') {
+		corps = {
+			saisi: JSON.parse(lus.corps.valeur),
+			ouverture: etatDesTachesSoumis(champs.get(CHAMP_TACHES_A_L_OUVERTURE))
+		};
+	} else if (lus.markdown.etat === 'texte') {
 		/* LA FRONTIÈRE DE TRANSPORT — `markdownDeFormulaire()` défait la
 		   normalisation des fins de ligne du sérialiseur de formulaire, et rien
 		   d'autre. Dans l'analyseur, elle y rendrait inerte le refus de
@@ -675,6 +693,7 @@ export interface DemandeDEnregistrementDeNote {
 	readonly identite: Identite;
 	readonly contexte: ContexteDeLecture;
 	readonly corpsSaisi: unknown;
+	readonly ouverture?: Record<string, EtatDeTache> | null;
 	readonly maintenant: Date;
 }
 
@@ -917,8 +936,18 @@ function corpsApresEnregistrement(
 	   geste (`RG-NOT-02`), et le type ne le lui offre pas. */
 	if (estUnRetrait(corps)) return { reference, operationnel: null };
 
-	/* Le document REÉCRIT par ProseMirror, jamais celui reçu — porte 3. */
-	const document = documentDepuisNoeud(noeudDepuisDocument(corps.saisi));
+	/* Le document REÉCRIT par ProseMirror, jamais celui reçu — porte 3. PUIS LES TÂCHES :
+	   l'état coché depuis la liste pendant que l'éditeur était ouvert est conservé, et un
+	   `id` en double, laissé par un copier-coller, est régénéré. */
+	const enBase = registre === 'operationnel' ? operationnel : reference;
+	const document = renouvelerLesIdsDeTache(
+		fusionnerLesTaches(
+			documentDepuisNoeud(noeudDepuisDocument(corps.saisi)),
+			enBase,
+			'ouverture' in corps ? (corps.ouverture ?? null) : null
+		),
+		'doublons'
+	);
 	return registre === 'operationnel'
 		? { reference, operationnel: document }
 		: { reference: document, operationnel };
@@ -1187,7 +1216,7 @@ export async function enregistrerLeCorps(
 		identite: demande.identite,
 		contexte: demande.contexte,
 		maintenant: demande.maintenant,
-		modification: { corps: { saisi: demande.corpsSaisi } }
+		modification: { corps: { saisi: demande.corpsSaisi, ouverture: demande.ouverture ?? null } }
 	});
 	if (!issue.trouve) return INTROUVABLE;
 	/* Cette voie ne soumet AUCUN rangement : l'issue ne peut être qu'« écrit ». Le

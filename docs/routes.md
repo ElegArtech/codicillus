@@ -12,7 +12,7 @@ Les autorisations sont contrôlées côté serveur ; l'existence d'une route n'a
 | `/deconnexion` | Fermeture de la session |
 | `/mot-de-passe-oublie` | Indications de récupération d'accès |
 | `/mon-profil` | Informations du compte et changement de mot de passe |
-| `/taches` | Tâches du compte, si l'option est active ; actions `creer`, `modifier`, `cocher`, `supprimer` |
+| `/taches` | Tâches du compte et de ses notes, si l'option est active ; actions `creer`, `modifier`, `cocher`, `supprimer` (une tâche de note se désigne par `note`, `registre`, `id`) |
 | `/indisponibilite` | Indisponibilité applicative |
 
 `/taches` répond 404, page et actions, tant que la gestion des tâches est désactivée dans
