@@ -431,7 +431,12 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	if (!resolution.trouve) refuserLAdresse(url.pathname);
 
 	const siens = dossiersDuDomaine(acces, resolution.ressource.id);
-	const notes = await lireNotesLisibles(base, acces.perimetre, acces.contexte);
+	const notes = await lireNotesLisibles(
+		base,
+		acces.perimetre,
+		acces.contexte,
+		resolution.ressource.id
+	);
 
 	/* L'état « sans note » de la page, décidé sur les notes RÉELLEMENT lisibles de
 	   ce domaine — l'état vide de `RG-M18-03`. */

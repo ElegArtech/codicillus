@@ -53,6 +53,7 @@
 		ecriture={data.ecriture}
 		administrateur={data.administrateur}
 		requetes={data.requetes}
+		aFaire={data.aFaire}
 	/>
 {:else}
 	<!--

@@ -15,6 +15,8 @@
 
 const COLLE = 'data-copie-colle';
 const SANS_MARGE = 'data-copie-sans-marge';
+/** Le retour qui remplace, dans le presse-papiers, la frontière de deux lignes collées. */
+const LIGNE = 'data-copie-ligne';
 
 /** Un caractère d'usage privé : aucune note ne le porte, et il survit à `innerText`. */
 const SENTINELLE = '';
@@ -65,13 +67,59 @@ function retirerLesMarques(racine: ParentNode): void {
 }
 
 /**
- * Le balisage du presse-papiers : un paragraphe sans marge à l'écran le reste chez la
- * destination, qui sinon lui rendrait les siennes. Les marques sont retirées.
+ * Le balisage du presse-papiers. Les éditeurs riches — un traitement de texte, un
+ * courriel, un éditeur en ligne — jettent le style d'un paragraphe collé et lui
+ * rendent leur propre espacement : deux lignes collées à l'écran y arriveraient
+ * séparées d'une ligne vide. Elles voyagent donc en UN paragraphe coupé de retours à
+ * la ligne, la seule forme que toutes les destinations rendent ligne à ligne.
+ * `separerLesLignes()` défait ce regroupement au retour dans l'éditeur, dont le schéma
+ * n'a pas de retour à la ligne. Les marques sont retirées.
  */
 export function harmoniserLeBalisage(racine: ParentNode): void {
-	for (const paragraphe of racine.querySelectorAll<HTMLElement>(`p[${SANS_MARGE}]`))
+	for (const paragraphe of racine.querySelectorAll<HTMLElement>(`p[${SANS_MARGE}]`)) {
 		paragraphe.style.margin = '0';
+		/* Un paragraphe déjà absorbé par son précédent n'a plus de parent. */
+		if (paragraphe.parentNode === null) continue;
+		let suivant = paragraphe.nextElementSibling;
+		while (
+			paragraphe.hasAttribute(COLLE) &&
+			suivant !== null &&
+			suivant.tagName === 'P' &&
+			suivant.hasAttribute(SANS_MARGE)
+		) {
+			const retour = paragraphe.ownerDocument.createElement('br');
+			retour.setAttribute(LIGNE, '');
+			paragraphe.append(retour, ...Array.from(suivant.childNodes));
+			if (!suivant.hasAttribute(COLLE)) paragraphe.removeAttribute(COLLE);
+			suivant.remove();
+			suivant = paragraphe.nextElementSibling;
+		}
+	}
 	retirerLesMarques(racine);
+}
+
+/**
+ * Le collage dans l'éditeur : chaque retour posé par `harmoniserLeBalisage()` redevient
+ * une frontière de paragraphes, comme dans la note d'origine.
+ */
+export function separerLesLignes(html: string): string {
+	if (!html.includes(LIGNE)) return html;
+	const gabarit = document.createElement('template');
+	gabarit.innerHTML = html;
+	for (const retour of gabarit.content.querySelectorAll(`br[${LIGNE}]`)) {
+		const paragraphe = retour.parentElement;
+		if (paragraphe === null || paragraphe.tagName !== 'P') {
+			retour.remove();
+			continue;
+		}
+		const suite = paragraphe.cloneNode(false) as HTMLElement;
+		/* Seul le premier paragraphe porte le contexte de la tranche de ProseMirror. */
+		suite.removeAttribute('data-pm-slice');
+		while (retour.nextSibling !== null) suite.append(retour.nextSibling);
+		retour.remove();
+		paragraphe.after(suite);
+	}
+	return gabarit.innerHTML;
 }
 
 /**

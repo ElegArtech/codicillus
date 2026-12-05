@@ -12,7 +12,11 @@ Les autorisations sont contrôlées côté serveur ; l'existence d'une route n'a
 | `/deconnexion` | Fermeture de la session |
 | `/mot-de-passe-oublie` | Indications de récupération d'accès |
 | `/mon-profil` | Informations du compte et changement de mot de passe |
+| `/taches` | Tâches du compte, si l'option est active ; actions `creer`, `modifier`, `cocher`, `supprimer` |
 | `/indisponibilite` | Indisponibilité applicative |
+
+`/taches` répond 404, page et actions, tant que la gestion des tâches est désactivée dans
+**Console → Configuration**. Une tâche d'un autre compte répond 404 aux quatre actions.
 
 Une session expirée renvoie vers la connexion. Les destinations de retour restent internes au site.
 Les adresses non résolues et les ressources inaccessibles sont traitées selon leur périmètre ;

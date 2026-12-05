@@ -92,6 +92,12 @@ export interface RangementDeCoquille {
 	readonly signets: boolean;
 }
 
+/** L'entrée « Tâches » du rail : présente seulement quand l'option est allumée. */
+export interface TachesDeCoquille {
+	/** Les tâches ouvertes en retard ou du jour. Zéro ne s'affiche pas. */
+	readonly aFaire: number;
+}
+
 /**
  * Le contexte lui-même. Tous les membres sont des ACCESSEURS : le gabarit racine
  * les câble sur `data`, et la coquille suit une navigation sans qu'on réémette le
@@ -176,6 +182,8 @@ export interface IdentiteDeCoquille {
 	 * `identifiantLisible()`.
 	 */
 	readonly designations?: DesignationsDeRangement | undefined;
+	/** La gestion des tâches, `null` quand l'option est éteinte ou hors gabarit racine. */
+	readonly taches?: TachesDeCoquille | null | undefined;
 }
 
 /**

@@ -1,0 +1,641 @@
+/* Tâches — la page, le segment « À faire » de l'accueil, l'entrée du rail, l'invite
+   d'échéance et l'interrupteur de la console. Sur les jetons du socle. */
+
+/* --- L'entrée du rail ----------------------------------------------------- */
+.rail__taches {
+	display: flex;
+	align-items: center;
+	gap: var(--e-3);
+	margin-top: 22px;
+	min-height: 40px;
+	padding: var(--e-2) var(--e-3);
+	border-radius: var(--r-2);
+	font-size: var(--t-ui);
+	font-weight: var(--g-moyen);
+	color: var(--c-encre);
+	text-decoration: none;
+}
+.rail__taches > svg {
+	flex: none;
+	color: var(--c-encre-2);
+}
+.rail__taches:hover {
+	background: var(--c-survol);
+	text-decoration: none;
+}
+.rail__taches[aria-current='page'] {
+	background: var(--c-ligne-active);
+	color: var(--c-accent);
+	font-weight: var(--g-fort);
+}
+.rail__taches[aria-current='page'] > svg {
+	color: var(--c-accent);
+}
+.rail__taches-texte {
+	flex: 1;
+	min-width: 0;
+}
+.rail__taches-nombre {
+	flex: none;
+	font-family: var(--f-donnee);
+	font-size: var(--t-mini);
+	font-weight: var(--g-fort);
+	color: var(--c-arevoir);
+}
+@media (min-width: 1024px) {
+	.rail--replie .rail__taches {
+		justify-content: center;
+		padding: 0;
+		position: relative;
+	}
+	.rail--replie .rail__taches-texte {
+		display: none;
+	}
+	.rail--replie .rail__taches-nombre {
+		position: absolute;
+		top: 3px;
+		right: 6px;
+		font-size: 10px;
+	}
+}
+
+/* --- L'interrupteur (Console › Configuration) ----------------------------- */
+.interrupteur {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--e-3);
+	font-size: var(--t-base);
+	font-weight: var(--g-moyen);
+	color: var(--c-encre);
+	cursor: pointer;
+	position: relative;
+}
+.interrupteur input {
+	position: absolute;
+	opacity: 0;
+	width: 44px;
+	height: 24px;
+	margin: 0;
+	cursor: pointer;
+}
+.interrupteur__piste {
+	width: 44px;
+	height: 24px;
+	flex: none;
+	border-radius: var(--r-rond);
+	background: var(--c-trait-fort);
+	position: relative;
+	transition: background var(--m-vif);
+}
+.interrupteur__piste::after {
+	content: '';
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: var(--c-papier);
+	box-shadow: var(--o-pose);
+	transition: transform var(--m-vif);
+}
+.interrupteur input:checked + .interrupteur__piste {
+	background: var(--c-accent);
+}
+.interrupteur input:checked + .interrupteur__piste::after {
+	transform: translateX(20px);
+}
+.interrupteur input:focus-visible + .interrupteur__piste {
+	outline: 2px solid var(--c-accent);
+	outline-offset: 2px;
+}
+.interrupteur__oui {
+	display: none;
+}
+.interrupteur:has(input:checked) .interrupteur__oui {
+	display: inline;
+}
+.interrupteur:has(input:checked) .interrupteur__non {
+	display: none;
+}
+
+/* --- La case à cocher d'une tâche ----------------------------------------- */
+.tc-case {
+	appearance: none;
+	flex: none;
+	margin: 0;
+	width: 20px;
+	height: 20px;
+	border-radius: var(--r-2);
+	border: 1.5px solid var(--c-trait-fort);
+	background: var(--c-papier);
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+	transition:
+		background var(--m-vif),
+		border-color var(--m-vif);
+}
+.tc-case:hover:not(:disabled) {
+	border-color: var(--c-accent);
+}
+.tc-case:checked {
+	background: var(--c-accent);
+	border-color: var(--c-accent);
+}
+.tc-case:checked::after {
+	content: '';
+	width: 10px;
+	height: 6px;
+	margin-top: -2px;
+	border: solid #fff;
+	border-width: 0 0 2px 2px;
+	transform: rotate(-45deg);
+}
+.tc-case:focus-visible {
+	outline: 2px solid var(--c-accent);
+	outline-offset: 2px;
+}
+.tc-case:disabled {
+	cursor: not-allowed;
+	background: var(--c-fond-creux);
+	border-color: var(--c-trait);
+}
+
+/* --- Les pastilles d'échéance --------------------------------------------- */
+.tc-echeance {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+}
+.tc-pastille {
+	display: inline-flex;
+	align-items: center;
+	white-space: nowrap;
+	min-height: 28px;
+	padding: 3px var(--e-3);
+	border: 1px solid var(--c-trait);
+	border-radius: var(--r-rond);
+	background: var(--c-papier);
+	color: var(--c-encre-2);
+	font-family: var(--f-ui);
+	font-size: var(--t-petit);
+	font-weight: var(--g-moyen);
+	line-height: 1.2;
+}
+button.tc-pastille {
+	cursor: pointer;
+}
+button.tc-pastille:hover {
+	border-color: var(--c-trait-fort);
+	color: var(--c-encre);
+}
+button.tc-pastille:focus-visible {
+	outline: 2px solid var(--c-accent);
+	outline-offset: 2px;
+}
+.tc-pastille--jour {
+	border-color: transparent;
+	background: var(--c-accent-voile);
+	color: var(--c-accent);
+}
+.tc-pastille--retard {
+	border-color: transparent;
+	background: var(--c-arevoir-voile);
+	color: var(--c-arevoir);
+}
+.tc-pastille--vide {
+	color: var(--c-encre-3);
+}
+.tc-pastille--faite {
+	border-color: transparent;
+	background: transparent;
+	color: var(--c-encre-4);
+}
+.tc-echeance__invite {
+	position: absolute;
+	z-index: 40;
+	top: calc(100% + 6px);
+	right: 0;
+}
+
+/* --- L'invite d'échéance -------------------------------------------------- */
+.tc-invite {
+	width: 300px;
+	max-width: calc(100vw - 32px);
+	padding: var(--e-2);
+	background: var(--c-papier);
+	border: 1px solid var(--c-trait);
+	border-radius: var(--r-3);
+	box-shadow: var(--o-flotte);
+	animation: monte var(--m-monte) both;
+	font-family: var(--f-ui);
+	text-align: left;
+}
+.tc-invite:focus {
+	outline: none;
+}
+.tc-invite:focus-visible {
+	box-shadow:
+		var(--o-flotte),
+		0 0 0 2px var(--c-accent-voile);
+}
+.tc-invite__titre {
+	padding: var(--e-1) var(--e-2) var(--e-2);
+	font-size: var(--t-petit);
+	font-weight: var(--g-fort);
+	color: var(--c-encre-2);
+}
+.tc-invite__choix {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--e-3);
+	min-height: 40px;
+	padding: var(--e-2) var(--e-3);
+	border: 0;
+	border-radius: var(--r-2);
+	background: transparent;
+	color: var(--c-encre);
+	cursor: pointer;
+	font: inherit;
+	font-size: var(--t-base);
+	text-align: left;
+}
+.tc-invite__choix[aria-selected='true'] {
+	background: var(--c-accent-voile);
+	color: var(--c-accent-fonce);
+	font-weight: var(--g-fort);
+}
+.tc-invite__detail {
+	color: var(--c-encre-3);
+	font-weight: var(--g-normal);
+}
+.tc-invite__choix[aria-selected='true'] .tc-invite__detail {
+	color: var(--c-accent-fonce);
+	font-weight: var(--g-moyen);
+}
+.tc-invite__date {
+	display: flex;
+	gap: var(--e-2);
+	padding: var(--e-2);
+}
+.tc-invite__date .saisie {
+	flex: 1;
+	min-width: 0;
+}
+.tc-invite__legende {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--e-3);
+	margin-top: var(--e-1);
+	padding: var(--e-2) var(--e-2) var(--e-1);
+	border-top: 1px solid var(--c-trait-fin);
+	font-size: var(--t-petit);
+	color: var(--c-encre-2);
+}
+@media (hover: none) {
+	.tc-invite__legende {
+		display: none;
+	}
+}
+
+/* --- Une ligne de tâche --------------------------------------------------- */
+.tc-liste {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.tc-ligne {
+	display: flex;
+	align-items: center;
+	gap: var(--e-4);
+	min-height: 56px;
+	padding: var(--e-3) var(--e-4) var(--e-3) var(--e-5);
+}
+.tc-ligne + .tc-ligne {
+	border-top: 1px solid var(--c-trait-fin);
+}
+.tc-ligne__corps {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+.tc-ligne__titre {
+	align-self: flex-start;
+	max-width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	text-align: left;
+	font-family: var(--f-ui);
+	font-size: var(--t-ui);
+	font-weight: var(--g-moyen);
+	color: var(--c-encre);
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+button.tc-ligne__titre {
+	cursor: text;
+}
+button.tc-ligne__titre:hover {
+	text-decoration: underline;
+	text-decoration-color: var(--c-trait-fort);
+	text-underline-offset: 3px;
+}
+.tc-ligne--faite .tc-ligne__titre {
+	color: var(--c-encre-3);
+	text-decoration: line-through;
+}
+.tc-ligne__champ {
+	width: 100%;
+	padding: 4px var(--e-2);
+	margin-left: calc(-1 * var(--e-2));
+	border: 1px solid var(--c-accent);
+	border-radius: var(--r-2);
+	background: var(--c-papier);
+	font: inherit;
+	font-size: var(--t-ui);
+	font-weight: var(--g-moyen);
+	outline: 2px solid var(--c-accent-voile);
+}
+.tc-ligne__contexte {
+	font-size: var(--t-petit);
+	color: var(--c-encre-3);
+	line-height: 1.45;
+}
+.tc-ligne__note {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	align-self: flex-start;
+	font-size: var(--t-petit);
+	color: var(--c-accent);
+	text-decoration: none;
+}
+.tc-ligne__note:hover {
+	text-decoration: underline;
+}
+.tc-ligne__fin {
+	display: flex;
+	align-items: center;
+	gap: var(--e-2);
+	flex: none;
+}
+.tc-ligne__annuler {
+	min-height: 28px;
+	padding: 3px var(--e-3);
+	border: 1px solid var(--c-accent-trait);
+	border-radius: var(--r-rond);
+	background: var(--c-accent-voile);
+	color: var(--c-accent-fonce);
+	font: inherit;
+	font-size: var(--t-petit);
+	font-weight: var(--g-fort);
+	cursor: pointer;
+}
+.tc-ligne__supprimer {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--r-2);
+	background: transparent;
+	color: var(--c-encre-4);
+	cursor: pointer;
+	opacity: 0;
+}
+.tc-ligne:hover .tc-ligne__supprimer,
+.tc-ligne:focus-within .tc-ligne__supprimer {
+	opacity: 1;
+}
+.tc-ligne__supprimer:hover {
+	background: var(--c-danger-voile);
+	color: var(--c-danger);
+}
+@media (hover: none) {
+	.tc-ligne__supprimer {
+		opacity: 1;
+	}
+}
+
+/* --- La page ---------------------------------------------------------------- */
+.tc-page {
+	min-width: 0;
+	padding: 48px 36px 72px;
+}
+.tc-colonne {
+	max-width: 820px;
+	margin: 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: var(--e-5);
+}
+.tc-tete {
+	display: flex;
+	flex-direction: column;
+	gap: var(--e-2);
+}
+.tc-titre {
+	margin: 0;
+	font-family: var(--f-ui);
+	font-size: var(--t-titre);
+	font-weight: var(--g-lourd);
+	line-height: var(--i-serre);
+	color: var(--c-encre);
+}
+.tc-resume {
+	margin: 0;
+	font-size: var(--t-ui);
+	color: var(--c-encre-2);
+}
+.tc-erreur {
+	margin: 0;
+	padding: var(--e-3) var(--e-4);
+	border-radius: var(--r-2);
+	background: var(--c-danger-voile);
+	color: var(--c-danger);
+	font-size: var(--t-base);
+	font-weight: var(--g-moyen);
+}
+.tc-vide {
+	margin: 0;
+	color: var(--c-encre-3);
+	font-size: var(--t-base);
+	line-height: 1.6;
+}
+.tc-groupe {
+	display: flex;
+	flex-direction: column;
+	gap: var(--e-3);
+}
+.tc-groupe__titre {
+	margin: 0;
+	display: flex;
+	align-items: baseline;
+	gap: var(--e-3);
+	font-family: var(--f-ui);
+	font-size: var(--t-t3);
+	font-weight: var(--g-fort);
+	color: var(--c-encre);
+}
+.tc-groupe--retard .tc-groupe__titre {
+	color: var(--c-arevoir);
+}
+.tc-groupe__nombre {
+	font-weight: var(--g-normal);
+	color: var(--c-encre-3);
+}
+.tc-groupe .tc-liste,
+.tc-terminees .tc-liste {
+	background: var(--c-papier);
+	border: 1px solid var(--c-trait);
+	border-radius: var(--r-4);
+	box-shadow: var(--o-pose);
+}
+.tc-terminees > summary {
+	cursor: pointer;
+	width: max-content;
+	font-size: var(--t-ui);
+	color: var(--c-encre-2);
+	list-style: none;
+	padding: var(--e-1) 0;
+}
+.tc-terminees > summary::before {
+	content: '› ';
+	display: inline-block;
+	transition: transform var(--m-vif);
+}
+.tc-terminees[open] > summary::before {
+	transform: rotate(90deg);
+}
+.tc-terminees > summary::-webkit-details-marker {
+	display: none;
+}
+.tc-terminees[open] > summary {
+	margin-bottom: var(--e-3);
+}
+
+/* --- Le champ d'ajout ------------------------------------------------------- */
+.tc-ajout {
+	display: flex;
+	align-items: center;
+	gap: var(--e-3);
+}
+.tc-ajout--page {
+	min-height: 64px;
+	padding: var(--e-2) var(--e-3) var(--e-2) var(--e-4);
+	border: 1px solid var(--c-trait-fort);
+	border-radius: var(--r-3);
+	background: var(--c-papier);
+}
+.tc-ajout--page:focus-within {
+	border-color: var(--c-accent);
+	box-shadow: 0 0 0 3px var(--c-accent-voile);
+}
+.tc-ajout__signe {
+	flex: none;
+	width: 18px;
+	text-align: center;
+	font-size: var(--t-t2);
+	line-height: 1;
+	color: var(--c-accent);
+}
+.tc-ajout__champ {
+	flex: 1;
+	min-width: 0;
+	padding: var(--e-2) 0;
+	border: 0;
+	background: transparent;
+	font-family: var(--f-ui);
+	font-size: var(--t-ui);
+	color: var(--c-encre);
+	outline: none;
+}
+.tc-ajout__champ::placeholder {
+	color: var(--c-encre-3);
+}
+.tc-ajout--accueil .tc-ajout__signe {
+	font-size: var(--t-ui);
+	width: auto;
+}
+.tc-ajout--accueil .tc-ajout__champ::placeholder {
+	color: var(--c-accent);
+	font-weight: var(--g-moyen);
+}
+.tc-ajout--accueil {
+	flex: 1;
+	min-width: 0;
+}
+
+/* --- Le segment « À faire » de l'accueil ------------------------------------ */
+.tc-afaire .tc-liste {
+	margin: 0 var(--e-4);
+}
+.tc-afaire .tc-ligne {
+	padding-left: var(--e-3);
+	padding-right: 0;
+}
+.tc-afaire__rien {
+	margin: 0;
+	padding: var(--e-4) var(--e-5);
+	color: var(--c-encre-3);
+	font-size: var(--t-base);
+}
+.tc-afaire__pied {
+	display: flex;
+	align-items: center;
+	gap: var(--e-4);
+	flex-wrap: wrap;
+	padding: var(--e-3) var(--e-5);
+	border-top: 1px solid var(--c-trait-fin);
+}
+.tc-afaire__tout {
+	margin-left: auto;
+	font-size: var(--t-base);
+	font-weight: var(--g-moyen);
+	color: var(--c-accent);
+	text-decoration: none;
+	white-space: nowrap;
+}
+.tc-afaire__tout:hover {
+	text-decoration: underline;
+}
+.tc-afaire__compte {
+	font-size: var(--t-petit);
+	color: var(--c-encre-3);
+}
+.tc-afaire .tc-erreur {
+	margin: var(--e-2) var(--e-5) 0;
+}
+
+@media (max-width: 640px) {
+	.tc-page {
+		padding: var(--e-5) var(--e-4) var(--e-7);
+	}
+	.tc-titre {
+		font-size: var(--t-section);
+	}
+	.tc-ligne {
+		gap: var(--e-3);
+		padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4);
+	}
+	.tc-afaire .tc-liste {
+		margin: 0 var(--e-2);
+	}
+	.tc-afaire .tc-ligne {
+		padding-right: var(--e-2);
+	}
+	.tc-afaire__pied {
+		padding: var(--e-3) var(--e-4);
+		row-gap: var(--e-2);
+	}
+	.tc-ajout--accueil {
+		flex-basis: 100%;
+	}
+}

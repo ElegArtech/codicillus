@@ -33,7 +33,10 @@ import {
 	parametres,
 	univers
 } from '$lib/base/schema';
-import type { NoteDuRail, NoteRecente } from '$lib/coquille/identite';
+import type { NoteDuRail, NoteRecente, TachesDeCoquille } from '$lib/coquille/identite';
+import { compterLesTachesAFaire, gestionDesTachesActive } from '$lib/donnees/taches';
+import { aujourdhui } from '$lib/taches/jours';
+import type { Identite } from '$lib/droits/resolution';
 import type { DossierDuRail } from '$lib/coquille/arborescence';
 import { capaciteDEcriture } from '$lib/donnees/public';
 import { cleDeDomaine, type DesignationsDeRangement } from '$lib/rangement/adresses';
@@ -398,6 +401,15 @@ async function arborescenceDeNavigation(
 import type { LayoutServerLoad } from './$types';
 
 /**
+ * L'ENTRÉE « TÂCHES » DU RAIL — absente tant que l'option est éteinte. Son nombre compte
+ * les retards et les tâches du jour ; zéro ne s'affiche pas.
+ */
+async function tachesDeCoquille(base: Base, identite: Identite): Promise<TachesDeCoquille | null> {
+	if (!(await gestionDesTachesActive(base))) return null;
+	return { aFaire: await compterLesTachesAFaire(base, identite, aujourdhui()) };
+}
+
+/**
  * LA VERSION DU PRODUIT — celle que le paquet déclare, et rien d'autre. Le pied
  * du rail la servait depuis `INSTANCE` de `seeds/corpus.ts`.
  */
@@ -471,6 +483,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			notes: [] as readonly NoteDuRail[],
 			dossiers: [] as readonly DossierDuRail[],
 			recents: [] as readonly NoteRecente[],
+			taches: null as TachesDeCoquille | null,
 			version: VERSION_DU_PRODUIT,
 			...(await parametresDeCoquille(basePartagee()))
 		};
@@ -512,6 +525,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		   vit sur un domaine que l'appelant lit. Elle était inconditionnelle, et menait
 		   donc à un écran vide sur toute instance qui ne l'a pas activé. */
 		modelisationOfferte: await modelisationOfferte(base, acces),
+		taches: await tachesDeCoquille(base, locals.identite),
 		version: VERSION_DU_PRODUIT,
 		...(await parametresDeCoquille(base)),
 		...(await arborescenceDeNavigation(base, acces, locals.identite.role === 'administrateur'))

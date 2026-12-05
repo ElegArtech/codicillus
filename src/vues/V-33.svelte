@@ -315,6 +315,27 @@
 			></div
 		></section>
 
+		<!-- Tâches — une option d'instance, éteinte par défaut. Un interrupteur : le
+			câblage le lit par son état coché et envoie oui ou non. Les deux libellés
+			suivent l'état par la feuille, sans script. -->
+		<!-- prettier-ignore -->
+		<section class="groupe"
+			><div class="groupe__tete"
+				><div
+					><h2 class="groupe__nom">Tâches</h2
+					><div class="groupe__sous">Ajoute les échéances dans les notes, la page Tâches et le segment « À faire » de l’accueil. Désactiver masque ces écrans sans rien effacer.</div
+				></div
+			></div
+			><div class="groupe__corps"
+				><label class="interrupteur" for="c-taches"
+					><input type="checkbox" role="switch" id="c-taches" checked={config.gestionDesTaches}
+					><span class="interrupteur__piste" aria-hidden="true"></span
+					><span class="interrupteur__oui">Gestion des tâches activée</span
+					><span class="interrupteur__non">Gestion des tâches désactivée</span
+				></label
+			></div
+		></section>
+
 		<!-- ============ Vivacité ============ -->
 		<!-- Le groupe porte TROIS familles de réglages, et chacune dit ce qu'elle sert :
 			les deux validités de registre, les trois bascules automatiques du cycle, et
