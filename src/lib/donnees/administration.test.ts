@@ -453,6 +453,7 @@ describe('RG-M14-07 — le dernier administrateur ne perd pas son rôle', () => 
  * définition de ce que « frais » veut dire (`P-01`, `ADR-005`).
  */
 const CONFIGURATION_VALABLE: Configuration = {
+	gestionDesTaches: false,
 	seuilFrais: 45,
 	seuilVieillissant: 120,
 	/* Les cinq réglages du cycle de vivacité, désormais réglables en console — `T-10`.
@@ -694,7 +695,7 @@ describe('RG-M14-09 — les seuils écrits sont ceux que la lecture relit', () =
 		expect(CLES_DE_PARAMETRE.seuilVieillissant).toBe('seuil_vieillissant');
 	});
 
-	it('les quinze noms de champ sont ceux du gel, préfixe compris', () => {
+	it('les seize noms de champ sont ceux du gel, préfixe compris', () => {
 		expect(CHAMPS_DE_CONFIGURATION.seuilFrais).toBe('c-frais');
 		expect(CHAMPS_DE_CONFIGURATION.seuilVieillissant).toBe('c-vieil');
 		expect(Object.keys(CHAMPS_DE_CONFIGURATION).sort()).toEqual(
@@ -707,6 +708,8 @@ describe('RG-M14-09 — les seuils écrits sont ceux que la lecture relit', () =
 				'seuilVieillissant',
 				'tailleMaxPieceJointe',
 				'versionsMax',
+				/* L'option des tâches, un interrupteur. */
+				'gestionDesTaches',
 				/* `RG-NF-10` — les deux réglages de la page d'indisponibilité. Ils
 				   n'ont aucune planche au gel, et le préfixe `c-` reste la règle. */
 				'indisponibiliteActive',
@@ -878,10 +881,12 @@ describe('RG-M14-09 — les seuils écrits sont ceux que la lecture relit', () =
 			'c-taille': '10',
 			'c-session': '480',
 			'c-indisponibilite': 'oui',
-			'c-message-indisponibilite': '  Migration de la base  '
+			'c-message-indisponibilite': '  Migration de la base  ',
+			'c-taches': 'oui'
 		};
 		const valeurs = valeursDeConfigurationSaisies((champ) => porte[champ]);
 		expect(valeurs).toEqual({
+			gestionDesTaches: true,
 			seuilFrais: 30,
 			seuilVieillissant: 60,
 			validiteReference: 120,

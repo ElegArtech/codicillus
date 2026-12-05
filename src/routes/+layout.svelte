@@ -10,6 +10,9 @@
 	// `pnpm socle:extraire` ; il ne s'édite pas (ADR-002).
 	import '../socle.css';
 	import '../vues/Requetes.css';
+	/* Les tâches : la page, le segment de l'accueil, l'entrée du rail et l'invite de
+	   date de l'éditeur. Montée ici parce que ces quatre lieux n'ont pas de vue commune. */
+	import '../vues/Taches.css';
 	/* LA FEUILLE DE LA PALETTE — montée ici parce que la palette l'est : une
 	   superposition invoquée depuis n'importe quelle route ne peut pas dépendre de la
 	   feuille de la vue courante. C'est le bloc « palette » de `src/vues/V-09.css`,
@@ -141,6 +144,11 @@
 		   alors sur la dérivation du nom. */
 		get designations() {
 			return data.designations;
+		},
+		/* L'ENTRÉE « TÂCHES » DU RAIL ET SON NOMBRE — `null` quand l'option est
+		   éteinte, et sur la page d'erreur. */
+		get taches() {
+			return data.taches ?? null;
 		}
 	});
 

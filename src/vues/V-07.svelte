@@ -10,6 +10,12 @@
 	import { adressesParLesNoms } from '$lib/rangement/adresses';
 	import { ETATS_DE_VIVACITE, ORDRE_DES_ETATS, type EtatDeVivacite } from '$lib/fraicheur';
 	import { accord, vocabulaireRendu } from '$lib/vocabulaire';
+	import { onDestroy } from 'svelte';
+	import AjoutDeTache from '$lib/taches/AjoutDeTache.svelte';
+	import LigneDeTache from '$lib/taches/LigneDeTache.svelte';
+	import { GestesDeTaches } from '$lib/taches/gestes.svelte';
+	import { tachesDeLAccueil } from '$lib/taches/jours';
+	import type { TacheAffichee } from '$lib/taches/types';
 
 	/**
 	 * L'ÉTAT DE VIVACITÉ D'UNE NOTE, tel que le chargeur le rend. La forme est celle
@@ -64,6 +70,8 @@
 		ecriture: boolean | undefined;
 		/** `RG-DRO-03` — seul l'administrateur peut créer un univers. */
 		administrateur: boolean | undefined;
+		/** Le segment « À faire » : `null` quand l'option est éteinte. */
+		aFaire?: { readonly jour: string; readonly taches: readonly TacheAffichee[] } | null;
 	}
 
 	/** L'identité vide : la salutation retombe alors sur « Bonjour. ». */
@@ -88,8 +96,19 @@
 		surveiller = null,
 		ecriture = false,
 		administrateur = false,
-		revisions = []
+		revisions = [],
+		aFaire = null
 	}: Proprietes = $props();
+
+	/* ── Le segment « À faire » ─────────────────────────────────────────────── */
+	const gestes = new GestesDeTaches();
+	onDestroy(() => gestes.detruire());
+	const tachesAFaire = $derived(
+		aFaire === null ? [] : tachesDeLAccueil(aFaire.taches, aFaire.jour, gestes.enPlace)
+	);
+	const ouvertes = $derived(
+		aFaire === null ? 0 : aFaire.taches.filter((t) => t.faiteLe === null).length
+	);
 
 	/**
 	 * LES ADRESSES SE COMPOSENT SUR L'IDENTIFIANT PERSISTÉ, PAS SUR LE NOM : renommer
@@ -357,7 +376,34 @@
 			<kbd class="touche">⌘ K</kbd>
 		</a>
 
-		<!-- ═══ 3. À SURVEILLER ═════════════════════════════════════════════════ -->
+		<!-- ═══ 3. À FAIRE — sous la recherche, avant « À surveiller ». Trois lignes au
+		     plus ; sans tâche à montrer, une ligne et le champ d'ajout. ═════════════ -->
+		{#if aFaire !== null}
+			<section class="carte tc-afaire" aria-labelledby="t-afaire">
+				<div class="carte__tete">
+					<span class="etiq" id="t-afaire">À faire</span>
+					{#if tachesAFaire.length > 0}<span class="tc-afaire__compte"
+							>{tachesAFaire.length + ' sur ' + ouvertes}</span
+						>{/if}
+				</div>
+				{#if tachesAFaire.length > 0}
+					<ul class="tc-liste">
+						{#each tachesAFaire as tache (tache.cle)}
+							<LigneDeTache {tache} jour={aFaire.jour} {gestes} compacte />
+						{/each}
+					</ul>
+				{:else}
+					<p class="tc-afaire__rien">Rien de prévu dans les 7 jours</p>
+				{/if}
+				{#if gestes.erreur}<p class="tc-erreur" role="alert">{gestes.erreur}</p>{/if}
+				<div class="tc-afaire__pied">
+					<AjoutDeTache jour={aFaire.jour} {gestes} variante="accueil" />
+					<a class="tc-afaire__tout" href={resolve('/taches')}>Voir toutes les tâches →</a>
+				</div>
+			</section>
+		{/if}
+
+		<!-- ═══ 4. À SURVEILLER ═════════════════════════════════════════════════ -->
 		<div class="rq-acces">
 			<a class="rq-lien" href={resolve('/requetes/nouvelle')}
 				>Formuler une requête de documentation</a

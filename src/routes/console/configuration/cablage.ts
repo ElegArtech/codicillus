@@ -15,6 +15,8 @@
  * finirait par diverger des deux autres.
  */
 
+import { valeurDuReglage } from '../cablage';
+
 export type Debranchement = () => void;
 
 /**
@@ -24,6 +26,7 @@ export type Debranchement = () => void;
  * que l'écran dise qu'il y a quelque chose à enregistrer.
  */
 const CHAMPS = [
+	'c-taches',
 	'c-frais',
 	'c-vieil',
 	/* Le cycle de vivacité — `T-10`. Sans eux, changer une validité ne faisait pas
@@ -65,11 +68,11 @@ export function cablerLeTemoinDeConfiguration(racine: ParentNode): Debranchement
 	const temoin = racine.querySelector<HTMLElement>('#etat-config');
 	if (champs.length === 0 || temoin === null) return () => {};
 
-	const initiales = new Map(champs.map((c) => [c.id, c.value]));
+	const initiales = new Map(champs.map((c) => [c.id, valeurDuReglage(c)]));
 	const defaire: Debranchement[] = [];
 
 	const relire = (): void => {
-		const modifie = champs.some((c) => c.value !== initiales.get(c.id));
+		const modifie = champs.some((c) => valeurDuReglage(c) !== initiales.get(c.id));
 		temoin.setAttribute('data-modifie', modifie ? 'oui' : 'non');
 		temoin.textContent = modifie ? MODIFIE : AU_REPOS;
 	};

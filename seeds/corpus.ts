@@ -460,6 +460,12 @@ export interface Distinction {
 }
 
 export interface Configuration {
+	/**
+	 * La gestion des tâches, pour toute l'instance. Désactivée par défaut : ni entrée
+	 * de rail, ni segment d'accueil, ni invite de date, et `/taches` répond 404.
+	 * Désactiver n'efface rien.
+	 */
+	readonly gestionDesTaches: boolean;
 	/** En deçà de ce nombre de jours, une note est fraîche. */
 	readonly seuilFrais: number;
 	/** En deçà, vieillissante ; au-delà, obsolète probable. */
@@ -2227,6 +2233,7 @@ export const DISTINCTIONS: readonly Distinction[] = [
  *  Les cinq autres réglages restent des données de gel, sans équivalent
  *  applicatif à quoi les rattacher. */
 export const CONFIG: Configuration = {
+	gestionDesTaches: false,
 	seuilFrais: SEUILS_PAR_DEFAUT.frais,
 	seuilVieillissant: SEUILS_PAR_DEFAUT.vieillissant,
 	/* LES CINQ RÉGLAGES DU CYCLE, aux valeurs du prototype validé. Les trois
