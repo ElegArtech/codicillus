@@ -5,10 +5,19 @@
 	 * « Supprimer » n'est offert que pour une tâche autonome sans source externe.
 	 */
 	import { tick } from 'svelte';
+	import { resolve } from '$app/paths';
 	import ChoixDEcheance from './ChoixDEcheance.svelte';
 	import type { GestesDeTaches } from './gestes.svelte';
 	import { dateDeTache, type DateDeTache } from './jours';
-	import type { TacheAffichee } from './types';
+	import type { NoteDeTache, TacheAffichee } from './types';
+
+	/** La note, ouverte au bon registre et sur la ligne de la tâche. La règle de navigation
+	    ne reconnaît pas une adresse résolue suivie d'une ancre : elle est exemptée ici. */
+	function adresseDeLaNote(note: NoteDeTache): string {
+		const ancre =
+			(note.registre === 'operationnel' ? '?registre=operationnel' : '') + '#tache-' + tache.id;
+		return resolve('/notes/[identifiant]', { identifiant: note.identifiant }) + ancre;
+	}
 
 	interface Proprietes {
 		tache: TacheAffichee;
@@ -82,7 +91,10 @@
 		{:else}
 			<span class="tc-ligne__titre">{tache.titre}</span>
 		{/if}
-		{#if tache.contexte}<span class="tc-ligne__contexte">{tache.contexte}</span>{/if}
+		{#if tache.note}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+			<a href={adresseDeLaNote(tache.note)} class="tc-ligne__note">{tache.note.titre}</a>
+		{:else if tache.contexte}<span class="tc-ligne__contexte">{tache.contexte}</span>{/if}
 	</div>
 	<div class="tc-ligne__fin">
 		{#if enSursis}

@@ -192,6 +192,7 @@
 							gestes?.signalerUneModification();
 							brouillon?.signaler();
 						},
+						taches: (page.data as { taches?: unknown }).taches != null,
 						deposerImage: depotDImages.deposer
 					});
 		const ajouterLesImages = (evenement: FormDataEvent): void => {

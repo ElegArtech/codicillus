@@ -67,8 +67,33 @@ Une fois l'option active :
   pastille change la date. Une tâche cochée reste quelques secondes en place avec « Annuler »,
   puis rejoint « Terminées récemment », qui garde trente jours.
 
-Chaque compte ne voit que ses propres tâches. « Aujourd'hui » se calcule dans le fuseau
-Europe/Paris, partout.
+Chaque compte voit ses propres tâches, et les tâches des notes dont il est l'auteur.
+« Aujourd'hui » se calcule dans le fuseau Europe/Paris, partout.
+
+### Les tâches dans une note
+
+Dans l'éditeur, le bouton **Liste de tâches** ouvre une petite invite au curseur : Aujourd'hui,
+Demain, Lundi, Choisir une date…, Sans date. Les flèches et Entrée choisissent ; taper
+directement le texte date la tâche d'aujourd'hui ; Échap laisse une **simple case**, sans date
+ni suivi. Entrée à la fin d'une tâche en crée une autre à la même date ; Entrée sur une ligne
+vide sort de la liste. La pastille d'une tâche change sa date ; « Ajouter une date » transforme
+une simple case en tâche.
+
+Une tâche de note apparaît dans la page **Tâches** avec le nom de sa note, qui ouvre la note
+sur sa ligne. Elle se coche depuis la liste ou directement dans la note en lecture, si le
+compte peut modifier la note ; sinon la case reste inactive. Une note que le compte ne peut
+pas lire n'apparaît pas. Une tâche de note ne se supprime que dans sa note.
+
+Cocher une tâche ou changer sa date ne crée pas de version et ne change ni la date de
+modification ni la vivacité de la note : la version courante est mise à jour. Renommer une
+tâche depuis la liste modifie le texte de la note et crée une version. Une case cochée depuis
+la liste pendant que la note est ouverte dans l'éditeur reste cochée à l'enregistrement, sauf
+si l'éditeur a lui-même changé cette case.
+
+En Markdown, une tâche porte ses repères à la fin de sa ligne : 📅 pour l'échéance, ✅ pour la
+date de fin, 🆔 pour son identifiant, par exemple `- [ ] Relancer 📅 2026-12-10 🆔 k3v9x2m1qa`.
+À l'import, une case qui porte 📅 ou 🆔 devient une tâche ; une case sans repère reste une
+simple case.
 
 ### Synchroniser avec un outil externe
 
@@ -82,6 +107,10 @@ envoie ses requêtes `POST` avec l'en-tête `Origin` de l'instance.
 | `?/modifier` | `id`, puis les seuls champs à changer : `titre`, `echeance`, `contexte` |
 | `?/cocher` | `id`, `faite` (`oui` ou `non`) |
 | `?/supprimer` | `id` |
+
+Une tâche de note se désigne par `note` (l'identifiant de la note), `registre` (`reference` ou
+`operationnel`) et `id` (l'identifiant de la tâche) au lieu du seul `id`. Elle accepte
+`modifier` (`titre`, `echeance`) et `cocher` ; `supprimer` répond 400.
 
 Un `creer` dont le couple `source` et `reference_externe` existe déjà pour ce compte met la tâche
 à jour au lieu de la doubler. Le chargeur de la page (`/taches/__data.json`) rend pour chaque
