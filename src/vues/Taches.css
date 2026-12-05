@@ -639,3 +639,70 @@ button.tc-ligne__titre:hover {
 		flex-basis: 100%;
 	}
 }
+
+/* ── Les tâches dans une note : lecture et éditeur ─────────────────────────── */
+
+.taches li.tache .tc-pastille {
+	margin-left: auto;
+	flex: none;
+}
+.taches li.tache:target {
+	border-radius: var(--r-petit, 4px);
+	background: var(--c-accent-voile);
+}
+.taches li.tache input:not(:disabled) {
+	cursor: pointer;
+}
+.redaction ul[data-type='taskList'] {
+	padding-left: 0;
+	list-style: none;
+}
+.redaction li[data-type='taskItem'] {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--e-3);
+}
+.redaction li[data-type='taskItem']::before {
+	display: none;
+}
+.redaction li[data-type='taskItem'] > label {
+	flex: none;
+	margin-top: 0.38em;
+}
+.redaction li[data-type='taskItem'] > label input {
+	margin: 0;
+	accent-color: var(--c-accent);
+	cursor: pointer;
+}
+.redaction li[data-type='taskItem'] > div {
+	flex: 1;
+	min-width: 0;
+}
+.redaction li[data-type='taskItem'][data-checked='true'] > div {
+	color: var(--c-encre-3);
+}
+.redaction li[data-type='taskItem'] > .tc-pastille {
+	flex: none;
+	margin-top: 0.1em;
+}
+.tc-editeur__ajout {
+	opacity: 0;
+	transition: opacity 0.12s;
+}
+.redaction li[data-type='taskItem']:hover > .tc-editeur__ajout,
+.redaction li[data-type='taskItem']:focus-within > .tc-editeur__ajout,
+.tc-editeur__ajout:focus-visible {
+	opacity: 1;
+}
+.tc-invite-flottante {
+	position: fixed;
+	z-index: 60;
+}
+.redaction li[data-type='taskItem'] > .tc-pastille {
+	user-select: none;
+}
+@media (hover: none) {
+	.tc-editeur__ajout {
+		opacity: 1;
+	}
+}

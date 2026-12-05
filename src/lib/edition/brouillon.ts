@@ -23,6 +23,7 @@
  * porte serait un contenu amputé.
  */
 import { analyserDocument, type Document } from '../contenu/document';
+import { etatDesTachesSoumis, type EtatDeTache } from '../contenu/taches';
 import { formaterDateHeureFr, formaterHeureFr } from '../dates';
 import { poserUnAvis, retirerUnAvis } from './avis';
 import { DOCUMENT_VIDE, poserLeTemoinDeBrouillon } from './gestes';
@@ -44,6 +45,11 @@ export interface Brouillon {
 	 * du gabarit n'en savait rien.
 	 */
 	readonly gabarit?: string;
+	/**
+	 * L'ÉTAT DES TÂCHES À L'OUVERTURE DE L'ÉDITEUR — gardé avec le brouillon : restauré,
+	 * il est rapporté à l'enregistrement comme si l'éditeur ne s'était jamais fermé.
+	 */
+	readonly ouverture?: Record<string, EtatDeTache>;
 }
 
 /**
@@ -124,8 +130,14 @@ export function lireLeBrouillon(stockage: StockageLocal, cle: string): Brouillon
 		   brouillons écrits avant qu'il n'existe se relisent, et une page vierge n'en
 		   porte aucun. Tout ce qui n'est pas une chaîne non vide est simplement absent. */
 		const gabarit = champs['gabarit'];
-		if (typeof gabarit !== 'string' || gabarit === '') return { titre, corps, le };
-		return { titre, corps, le, gabarit };
+		const ouverture = etatDesTachesSoumis(champs['ouverture']);
+		return {
+			titre,
+			corps,
+			le,
+			...(typeof gabarit === 'string' && gabarit !== '' ? { gabarit } : {}),
+			...(ouverture === null ? {} : { ouverture })
+		};
 	} catch {
 		return null;
 	}
@@ -198,6 +210,9 @@ export interface OptionsDuBrouillonLocal {
 	readonly gabarit?: () => string;
 	/** Repose le gabarit du brouillon repris — chaîne vide pour « aucun ». */
 	readonly poserLeGabarit?: (gabarit: string) => void;
+	/** L'état des tâches à l'ouverture de l'éditeur, et sa reprise depuis un brouillon. */
+	readonly ouverture?: () => Record<string, EtatDeTache>;
+	readonly poserLOuverture?: (etat: Record<string, EtatDeTache>) => void;
 	/**
 	 * L'instant du dernier enregistrement de la note, en ISO — `null` en CRÉATION.
 	 * C'est ce qui sépare les deux régimes : en création il n'y a rien à écraser et le
@@ -272,11 +287,13 @@ export function cablerLeBrouillonLocal(
 		/* LE GABARIT EST DEMANDÉ À L'ÉCRITURE, JAMAIS RETENU AU CÂBLAGE : le champ qui
 		   le porte est posé par le choix de départ, qui peut être câblé après nous. */
 		const gabarit = options.gabarit?.() ?? '';
+		const ouverture = options.ouverture?.();
 		const ecrit = ecrireLeBrouillon(stockage, cle, {
 			titre: champTitre?.value ?? '',
 			corps: options.document(),
 			le: le.toISOString(),
-			...(gabarit === '' ? {} : { gabarit })
+			...(gabarit === '' ? {} : { gabarit }),
+			...(ouverture === undefined ? {} : { ouverture })
 		});
 		/* LE TÉMOIN NE PARLE QUE SI L'ÉCRITURE A EU LIEU : un stockage plein annoncerait
 		   sinon un brouillon qui n'existe pas. */
@@ -301,6 +318,7 @@ export function cablerLeBrouillonLocal(
 		if (champTitre !== null && brouillon.titre !== '') champTitre.value = brouillon.titre;
 		options.remplacer(brouillon.corps);
 		options.poserLeGabarit?.(brouillon.gabarit ?? '');
+		if (brouillon.ouverture !== undefined) options.poserLOuverture?.(brouillon.ouverture);
 		retirerUnAvis(formulaire, CLE_D_AVIS);
 	};
 

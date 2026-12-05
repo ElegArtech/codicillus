@@ -106,9 +106,31 @@ export interface ListeDeTaches {
 
 export interface Tache {
 	readonly type: 'taskItem';
-	/** M04.6 : « cases à cocher, en lecture seule ». */
-	readonly attrs: { readonly checked: boolean };
+	/**
+	 * Une SIMPLE CASE ne porte que `checked`. Une TÂCHE porte en plus son `id`, son
+	 * échéance et sa date de fin : la présence de l'`id` fait la tâche. Les deux formes
+	 * sont exclusives, et une note écrite avant les tâches garde son empreinte.
+	 */
+	readonly attrs: AttributsDeCase | AttributsDeTache;
 	readonly content: readonly Bloc[];
+}
+
+export interface AttributsDeCase {
+	readonly checked: boolean;
+}
+
+export interface AttributsDeTache {
+	readonly checked: boolean;
+	readonly id: string;
+	/** AAAA-MM-JJ, ou `null` : une tâche sans date. */
+	readonly echeance: string | null;
+	/** AAAA-MM-JJ, ou `null` tant que la tâche est ouverte. */
+	readonly faiteLe: string | null;
+}
+
+/** Une case porte-t-elle une tâche ? — la présence de l'`id`, et rien d'autre. */
+export function estUneTache(attrs: AttributsDeCase | AttributsDeTache): attrs is AttributsDeTache {
+	return 'id' in attrs;
 }
 
 export interface Citation {
@@ -433,9 +455,21 @@ const schemaListeNumerotee = z.strictObject({
 	content: z.array(schemaElementDeListe).min(1, { error: 'une liste sans élément' })
 });
 
+const dateDeTache = z
+	.string()
+	.regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'une date de tâche s’écrit AAAA-MM-JJ' });
+
 const schemaTache = z.strictObject({
 	type: z.literal('taskItem'),
-	attrs: z.strictObject({ checked: z.boolean() }),
+	attrs: z.union([
+		z.strictObject({ checked: z.boolean() }),
+		z.strictObject({
+			checked: z.boolean(),
+			id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, { error: 'un identifiant de tâche invalide' }),
+			echeance: dateDeTache.nullable(),
+			faiteLe: dateDeTache.nullable()
+		})
+	]),
 	content: schemaContenuDeBlocs
 });
 

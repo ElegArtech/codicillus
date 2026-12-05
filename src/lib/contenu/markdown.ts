@@ -57,6 +57,7 @@
 import {
 	RANG_DE_MARQUE,
 	analyserDocument,
+	estUneTache,
 	type Alerte,
 	type Bloc,
 	type BlocDeCode,
@@ -73,6 +74,7 @@ import {
 	type Texte,
 	type Titre
 } from './document';
+import { nouvelIdDeTache } from './taches';
 
 /**
  * L'ACCENT GRAVE, JAMAIS ÉCRIT EN CLAIR AILLEURS QU'ICI. `P-17` : un accent grave dans un
@@ -422,12 +424,56 @@ function ecrirePieceJointe(bloc: PieceJointeIntegree): string[] {
 }
 
 function ecrireTaches(bloc: ListeDeTaches): string[] {
-	return bloc.content.flatMap((tache: Tache) =>
+	return bloc.content.flatMap((tache: Tache) => {
 		/* L'alinéa d'une tâche est de DEUX espaces, non de la largeur du
 		   marqueur : c'est la colonne de contenu qu'un lecteur Markdown
 		   ordinaire attend d'un élément commençant par un tiret. */
-		ecrireElement(tache.content, tache.attrs.checked ? '- [x] ' : '- [ ] ', 2)
-	);
+		const lignes = ecrireElement(tache.content, tache.attrs.checked ? '- [x] ' : '- [ ] ', 2);
+		if (!estUneTache(tache.attrs) || lignes.length === 0) return lignes;
+		/* LES REPÈRES DU MODULE TASKS D'OBSIDIAN, au bout de la première ligne :
+		   l'échéance, la date de fin, puis l'identifiant. */
+		const { echeance, faiteLe, id } = tache.attrs;
+		const reperes =
+			(echeance === null ? '' : ` ${REPERE_ECHEANCE} ${echeance}`) +
+			(faiteLe === null ? '' : ` ${REPERE_FAITE} ${faiteLe}`) +
+			` ${REPERE_ID} ${id}`;
+		return [lignes[0] + reperes, ...lignes.slice(1)];
+	});
+}
+
+const REPERE_ECHEANCE = '📅';
+const REPERE_FAITE = '✅';
+const REPERE_ID = '🆔';
+
+/**
+ * Les repères de tâche au bout d'une première ligne, retirés du texte. Une case qui porte
+ * 📅 ou 🆔 devient une tâche ; sans eux, la ligne est rendue telle quelle et reste une
+ * simple case.
+ */
+function reperesDeTache(ligne: string): {
+	texte: string;
+	attrs: { id: string; echeance: string | null; faiteLe: string | null } | null;
+} {
+	const motif = /(?:\s+(📅|✅|🆔)\s*([A-Za-z0-9_-]+))+\s*$/u;
+	const trouve = motif.exec(ligne);
+	if (trouve === null) return { texte: ligne, attrs: null };
+	const valeurs = new Map<string, string>();
+	for (const m of trouve[0].matchAll(/(📅|✅|🆔)\s*([A-Za-z0-9_-]+)/gu)) {
+		valeurs.set(m[1] as string, m[2] as string);
+	}
+	if (!valeurs.has(REPERE_ECHEANCE) && !valeurs.has(REPERE_ID))
+		return { texte: ligne, attrs: null };
+	const date = (v: string | undefined): string | null =>
+		v !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+	const id = valeurs.get(REPERE_ID);
+	return {
+		texte: ligne.slice(0, trouve.index),
+		attrs: {
+			id: id !== undefined && /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : nouvelIdDeTache(),
+			echeance: date(valeurs.get(REPERE_ECHEANCE)),
+			faiteLe: date(valeurs.get(REPERE_FAITE))
+		}
+	};
 }
 
 /**
@@ -1034,12 +1080,16 @@ function lireListe(c: Curseur, genre: string): unknown {
 			}
 			break;
 		}
+		const reperes =
+			genre === 'taskList' ? reperesDeTache(dedans[0] as string) : { texte: '', attrs: null };
+		if (reperes.attrs !== null) dedans[0] = reperes.texte;
 		const contenu = lireBlocs(dedans, c.decalage + depart);
+		const checked = marqueur.marqueur.includes('x');
 		elements.push(
 			genre === 'taskList'
 				? {
 						type: 'taskItem',
-						attrs: { checked: marqueur.marqueur.includes('x') },
+						attrs: reperes.attrs === null ? { checked } : { checked, ...reperes.attrs },
 						content: contenu
 					}
 				: { type: 'listItem', content: contenu }
