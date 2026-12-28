@@ -44,7 +44,18 @@
 		type SectionRendue
 	} from './arborescence';
 	import { COMPTE_VIDE } from './compte-vide';
+	import { defilementAuBord } from './defilement-au-bord';
+	import {
+		cleDeRangement,
+		deplacerDansLeRail,
+		estDans,
+		parentDe,
+		rangementApres,
+		type LotADeplacer,
+		type Rangement
+	} from './deplacement';
 	import { memoriserLeRail } from './etat-du-rail';
+	import { deplacementsEnAttente, deposerUnLot } from './file-de-deplacements.svelte';
 	import { glypheDUnivers, iconeDeNoeud } from './glyphes';
 	import type { SectionAbregeeRendue } from './arborescence-abregee';
 	import {
@@ -133,7 +144,7 @@
 	 * L'ARBORESCENCE — celle que la coquille a rendue pour la page courante, ou,
 	 * à défaut, celle que le contexte permet de dériver SANS page courante.
 	 */
-	const arbre = $derived(
+	const arbreServi = $derived(
 		sections ??
 			(identite === undefined
 				? []
@@ -144,6 +155,9 @@
 						designations
 					))
 	);
+	/** L'arbre affiché : les déplacements pas encore confirmés y sont déjà faits. */
+	const enAttente = $derived(deplacementsEnAttente());
+	const arbre = $derived(enAttente.reduce(deplacerDansLeRail, arbreServi));
 	let replie = $state(false);
 	onMount(() => {
 		try {
@@ -225,10 +239,14 @@
 	let confirmationDeSuppression = $state('');
 	let suppressionEnCours = $state(false);
 	let erreurDeSuppression = $state<string | null>(null);
-	let elementDeplace = $state<CibleContextuelle | null>(null);
-	let notesSelectionnees = $state<CibleContextuelle[]>([]);
-	let ancreDeSelection = $state<CibleContextuelle | null>(null);
-	let notesDeplacees = $state<CibleContextuelle[]>([]);
+	let elementDeplace = $state.raw<CibleContextuelle | null>(null);
+	/** Les clés choisies. Une clé dont l'élément a disparu ne compte plus. */
+	let clesChoisies = $state.raw<ReadonlySet<string>>(new Set());
+	let ancreDeSelection: string | null = null;
+	/** Tout ce que le glissement en cours emporte, l'élément saisi compris. */
+	let elementsDeplaces = $state.raw<readonly CibleContextuelle[]>([]);
+	/** La ligne qui attend une conversion en domaine ou en dossier. */
+	let depotEnAttente = $state<string | null>(null);
 	let cibleDeDepot = $state<string | null>(null);
 	let brancheSurvolee: string | null = null;
 	let ouvertureAuSurvol: ReturnType<typeof setTimeout> | undefined;
@@ -237,7 +255,11 @@
 		ouvertureAuSurvol = undefined;
 		brancheSurvolee = null;
 	}
-	onMount(() => () => annulerLOuverture());
+	const defilement = defilementAuBord();
+	onMount(() => () => {
+		annulerLOuverture();
+		defilement.arreter();
+	});
 	let importEnCours = $state(false);
 	let renommage = $state<{
 		cible: CibleContextuelle;
@@ -262,7 +284,19 @@
 		return { dossiers, notes };
 	}
 
+	/* Un nœud ne change jamais une fois rendu : sa cible, qui compte tout son contenu,
+	   n'est calculée qu'une fois et non à chaque ligne survolée. */
+	const ciblesConnues = new WeakMap<NoeudRendu, CibleContextuelle>();
 	function cibleDeNoeud(noeud: NoeudRendu): CibleContextuelle {
+		let cible = ciblesConnues.get(noeud);
+		if (cible === undefined) {
+			cible = composerLaCible(noeud);
+			ciblesConnues.set(noeud, cible);
+		}
+		return cible;
+	}
+
+	function composerLaCible(noeud: NoeudRendu): CibleContextuelle {
 		const contenu = decompteDesNoeuds(noeud.enfants);
 		return {
 			type: noeud.type,
@@ -347,7 +381,9 @@
 	});
 
 	function fermerLeMenuAuClavier(evenement: KeyboardEvent): void {
-		if (evenement.key === 'Escape') menuContextuel = null;
+		if (evenement.key !== 'Escape') return;
+		if (menuContextuel !== null) menuContextuel = null;
+		else if (renommage === null && suppressionDemandee === null) effacerLaSelection();
 	}
 
 	function avecParametres(adresse: string, parametres: Record<string, string>): string {
@@ -356,89 +392,91 @@
 
 	function cleDeCible(cible: CibleContextuelle): string {
 		if (cible.type === 'note') return `note:${cible.identifiant ?? ''}`;
-		return `${cible.type}:${cible.cible?.univers ?? ''}:${cible.cible?.domaine ?? ''}:${cible.cible?.chemin.join('/') ?? ''}`;
+		if (cible.type === 'dossier' && cible.cible !== null) return cleDeDossier(cible.cible);
+		return `${cible.type}:${cible.cible?.univers ?? ''}:${cible.cible?.domaine ?? ''}`;
 	}
 
-	function noteSelectionnee(cible: CibleContextuelle): boolean {
-		return (
-			cible.type === 'note' &&
-			cible.identifiant !== null &&
-			notesSelectionnees.some((note) => note.identifiant === cible.identifiant)
-		);
+	function cleDeDossier(rangement: Rangement): string {
+		return `dossier:${cleDeRangement(rangement)}`;
 	}
 
-	function noteDeplacee(cible: CibleContextuelle): boolean {
-		return (
-			cible.type === 'note' &&
-			cible.identifiant !== null &&
-			notesDeplacees.some((note) => note.identifiant === cible.identifiant)
-		);
-	}
-
-	function memeDossierDeNote(a: CibleContextuelle, b: CibleContextuelle): boolean {
-		return (
-			a.cible !== null &&
-			b.cible !== null &&
-			a.cible.univers === b.cible.univers &&
-			a.cible.domaine === b.cible.domaine &&
-			a.cible.dossierAffiche.join(' › ') === b.cible.dossierAffiche.join(' › ')
-		);
-	}
-
-	function notesDuMemeDossier(reference: CibleContextuelle): CibleContextuelle[] {
-		const notes: CibleContextuelle[] = [];
-		function visiter(noeuds: readonly NoeudRendu[]): void {
+	/** Les éléments que la sélection peut porter, par clé. */
+	const selectionnables = $derived.by(() => {
+		const parCle: [string, CibleContextuelle][] = [];
+		const visiter = (noeuds: readonly NoeudRendu[]): void => {
 			for (const noeud of noeuds) {
-				const cible = cibleDeNoeud(noeud);
-				if (cible.type === 'note' && memeDossierDeNote(reference, cible)) notes.push(cible);
+				if (noeud.type !== 'domaine') {
+					const cible = cibleDeNoeud(noeud);
+					parCle.push([cleDeCible(cible), cible]);
+				}
 				visiter(noeud.enfants);
 			}
-		}
+		};
 		for (const section of arbre) visiter(section.domaines);
-		return notes;
+		return new Map(parCle);
+	});
+	const selection = $derived(
+		clesChoisies.size === 0
+			? []
+			: [...clesChoisies].flatMap((cle) => selectionnables.get(cle) ?? [])
+	);
+	const clesDeplacees = $derived(new Set(elementsDeplaces.map(cleDeCible)));
+	/** Les éléments posés dont le serveur n'a pas encore confirmé la place. */
+	const clesEnAttente = $derived(
+		new Set(
+			enAttente.flatMap((lot) => [
+				...lot.notes.map((identifiant) => `note:${identifiant}`),
+				...lot.dossiers.map((d) => cleDeDossier(rangementApres(d, lot.destination)))
+			])
+		)
+	);
+
+	/**
+	 * LES CLÉS ENTRE DEUX LIGNES, telles qu'on les voit : le contenu d'une branche repliée
+	 * n'en fait pas partie. Le dépliage vit dans le document, c'est donc lui qui répond.
+	 */
+	function clesEntre(ligne: Element, depart: string, arrivee: string): string[] {
+		const visibles = Array.from(
+			ligne.closest('.arbre')?.querySelectorAll<HTMLElement>('.noeud[data-selection]') ?? []
+		)
+			.filter((element) => element.offsetParent !== null)
+			.map((element) => element.dataset['selection'] ?? '');
+		const debut = visibles.indexOf(depart);
+		const fin = visibles.indexOf(arrivee);
+		if (debut === -1 || fin === -1) return [arrivee];
+		return visibles.slice(Math.min(debut, fin), Math.max(debut, fin) + 1);
 	}
 
-	function selectionnerLaNote(evenement: MouseEvent, cible: CibleContextuelle): void {
-		if (cible.type !== 'note' || (!evenement.shiftKey && !evenement.ctrlKey && !evenement.metaKey))
+	/**
+	 * LE CLIC D'UN EXPLORATEUR DE FICHIERS. Ctrl ajoute ou retire une ligne, Maj étend
+	 * depuis la dernière ligne cliquée, les deux ensemble ajoutent la plage. Un clic simple
+	 * ouvre l'élément et vide la sélection.
+	 */
+	function selectionnerAuClic(evenement: MouseEvent, cible: CibleContextuelle): void {
+		const cle = cleDeCible(cible);
+		const avecCtrl = evenement.ctrlKey || evenement.metaKey;
+		if (!avecCtrl && !evenement.shiftKey) {
+			clesChoisies = new Set();
+			ancreDeSelection = cle;
 			return;
+		}
+		if (!ecriture || !selectionnables.has(cle)) return;
 		evenement.preventDefault();
 		evenement.stopPropagation();
 		if (evenement.shiftKey) {
-			if (ancreDeSelection === null || !memeDossierDeNote(ancreDeSelection, cible)) {
-				ancreDeSelection = cible;
-				notesSelectionnees = [cible];
-				return;
-			}
-			const notes = notesDuMemeDossier(cible);
-			const debut = notes.findIndex((note) => note.identifiant === ancreDeSelection?.identifiant);
-			const fin = notes.findIndex((note) => note.identifiant === cible.identifiant);
-			if (debut === -1 || fin === -1) {
-				ancreDeSelection = cible;
-				notesSelectionnees = [cible];
-				return;
-			}
-			notesSelectionnees = notes.slice(Math.min(debut, fin), Math.max(debut, fin) + 1);
+			const plage = clesEntre(evenement.currentTarget as Element, ancreDeSelection ?? cle, cle);
+			clesChoisies = new Set(avecCtrl ? [...clesChoisies, ...plage] : plage);
+			ancreDeSelection ??= cle;
 			return;
 		}
-
-		const premiere = notesSelectionnees[0];
-		if (premiere !== undefined && !memeDossierDeNote(premiere, cible)) {
-			notesSelectionnees = [cible];
-			ancreDeSelection = cible;
-			return;
-		}
-		if (noteSelectionnee(cible)) {
-			notesSelectionnees = notesSelectionnees.filter(
-				(note) => note.identifiant !== cible.identifiant
-			);
-		} else {
-			notesSelectionnees = [...notesSelectionnees, cible];
-		}
-		ancreDeSelection = cible;
+		clesChoisies = new Set(
+			clesChoisies.has(cle) ? [...clesChoisies].filter((c) => c !== cle) : [...clesChoisies, cle]
+		);
+		ancreDeSelection = cle;
 	}
 
-	function effacerLaSelectionDeNotes(): void {
-		notesSelectionnees = [];
+	function effacerLaSelection(): void {
+		clesChoisies = new Set();
 		ancreDeSelection = null;
 	}
 
@@ -540,7 +578,8 @@
 				);
 			} else await invalidateAll();
 			await tick();
-			restaurerLeRail(changementAdresse);
+			if (changementAdresse) restaurerLeRail(changementAdresse);
+			else restaurerLeRail();
 		} catch {
 			actif.erreur = 'Le renommage a échoué.';
 			actif.envoi = false;
@@ -702,16 +741,14 @@
 					: (cible.type === 'domaine' || cible.type === 'dossier') && !memeDomaine)
 			);
 		}
-		if (cible.type === 'univers') return admin && source.type === 'dossier';
+		/* Un dossier posé sur un univers devient un domaine : un à la fois. */
+		if (cible.type === 'univers')
+			return admin && source.type === 'dossier' && elementsDeplaces.length === 1;
 		if (cible.type !== 'domaine' && cible.type !== 'dossier') return false;
-		if (
-			source.type === 'dossier' &&
-			memeDomaine &&
-			source.cible !== null &&
-			source.cible.chemin.every((segment, i) => cible.cible?.chemin[i] === segment)
-		)
-			return false;
-		return true;
+		const arrivee = cible.cible;
+		return !elementsDeplaces.some(
+			(e) => e.type === 'dossier' && e.cible !== null && estDans(arrivee, e.cible)
+		);
 	}
 
 	function transfertDeFichiers(evenement: DragEvent): boolean {
@@ -732,20 +769,40 @@
 			return;
 		}
 		elementDeplace = cible;
-		if (cible.type === 'note') {
-			if (!noteSelectionnee(cible)) {
-				notesSelectionnees = [cible];
-				ancreDeSelection = cible;
-			}
-			notesDeplacees = noteSelectionnee(cible) ? [...notesSelectionnees] : [cible];
+		const cle = cleDeCible(cible);
+		if (cible.type === 'domaine') {
+			elementsDeplaces = [cible];
 		} else {
-			notesDeplacees = [];
+			/* Saisir une ligne hors de la sélection ne prend qu'elle. */
+			if (!clesChoisies.has(cle)) {
+				clesChoisies = new Set([cle]);
+				ancreDeSelection = cle;
+			}
+			elementsDeplaces = selection;
 		}
 		menuContextuel = null;
 		if (evenement.dataTransfer !== null) {
 			evenement.dataTransfer.effectAllowed = 'move';
-			evenement.dataTransfer.setData('text/plain', cleDeCible(cible));
+			evenement.dataTransfer.setData('text/plain', cle);
+			if (elementsDeplaces.length > 1) montrerLeLot(evenement.dataTransfer);
 		}
+	}
+
+	/** Un lot se glisse sous une étiquette qui en dit le nombre, pas sous une seule ligne. */
+	function montrerLeLot(transfert: DataTransfer): void {
+		const etiquette = document.createElement('div');
+		etiquette.className = 'rail__lot';
+		etiquette.textContent = `${String(elementsDeplaces.length)} éléments`;
+		document.body.append(etiquette);
+		transfert.setDragImage(etiquette, -12, -8);
+		/* Le navigateur en prend l'image à la fin de l'événement. */
+		setTimeout(() => etiquette.remove());
+	}
+
+	/** Le défilement suit le pointeur partout dans le rail, entre deux lignes comprises. */
+	function survolerLeRail(evenement: DragEvent & { currentTarget: HTMLElement }): void {
+		if (elementDeplace !== null || transfertDeFichiers(evenement))
+			defilement.suivre(evenement.currentTarget, evenement.clientY);
 	}
 
 	function survolerLaDestination(
@@ -757,18 +814,12 @@
 		const externe = elementDeplace === null && transfertDeFichiers(evenement);
 		if (elementDeplace === null && !externe) return;
 		const ligne = (evenement.currentTarget as Element).closest('.noeud');
-		const rail = ligne?.closest<HTMLElement>('.rail');
-		if (rail !== null && rail !== undefined) {
-			const limites = rail.getBoundingClientRect();
-			if (evenement.clientY < limites.top + 60) rail.scrollTop -= 24;
-			if (evenement.clientY > limites.bottom - 60) rail.scrollTop += 24;
-		}
 		if (brancheSurvolee !== cle) {
 			annulerLOuverture();
 			brancheSurvolee = cle;
 			const chevron = ligne?.querySelector<HTMLButtonElement>('.noeud__chevron');
 			if (chevron?.getAttribute('aria-expanded') === 'false') {
-				ouvertureAuSurvol = setTimeout(() => chevron.click(), 650);
+				ouvertureAuSurvol = setTimeout(() => chevron.click(), 400);
 			}
 		}
 		if (externe ? !peutRecevoirUnDepot(cible) : !peutRecevoir(cible)) {
@@ -793,41 +844,89 @@
 		}
 	}
 
-	function dossierDeDestination(cible: CibleContextuelle): string {
-		if (cible.cible === null) return '';
-		return cible.type === 'domaine'
-			? cible.cible.domaineAffiche
-			: cible.cible.dossierAffiche.join(' › ');
+	function adresseDeDossier(rangement: Rangement): string {
+		return resolve(ROUTE_DOSSIER, {
+			univers: rangement.univers,
+			domaine: rangement.domaine,
+			chemin: rangement.chemin.join('/')
+		});
 	}
 
-	async function deplacerUneNote(
-		source: CibleContextuelle,
-		destination: NonNullable<CibleContextuelle['cible']>,
-		cible: CibleContextuelle
+	/** Les dossiers d'un lot, sous la forme « ancienne adresse, nouvelle adresse ». */
+	function changementsDAdresse(lot: LotADeplacer): { avant: string; apres: string }[] {
+		return lot.dossiers.map((d) => ({
+			avant: adresseDeDossier(d),
+			apres: adresseDeDossier(rangementApres(d, lot.destination))
+		}));
+	}
+
+	/**
+	 * POSE LES ÉLÉMENTS GLISSÉS DANS LEUR DESTINATION. L'arbre change tout de suite ; le
+	 * serveur reçoit le lot entier en un envoi, et un refus remet l'arbre comme avant.
+	 */
+	async function deplacerLesElements(
+		elements: readonly CibleContextuelle[],
+		destination: Rangement
 	): Promise<void> {
-		if (source.identifiant === null) return;
-		const formulaire = new FormData();
-		formulaire.set('univers', destination.univers);
-		formulaire.set('domaine', destination.domaineAffiche);
-		formulaire.set('dossier', dossierDeDestination(cible));
-		const reponse = await fetch(`${adresseDeNote(source)}/modifier`, {
-			method: 'POST',
-			headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
-			body: formulaire
-		});
-		const resultat = deserialize(await reponse.text());
-		if (resultat.type === 'failure' || resultat.type === 'error') {
-			const donnees = resultat.type === 'failure' ? resultat.data : null;
-			const erreurs = donnees?.erreurs;
-			const premiere = Array.isArray(erreurs) ? erreurs[0] : undefined;
-			const message =
-				donnees?.deplacement ??
-				donnees?.motif ??
-				(premiere && typeof premiere === 'object' && 'message' in premiere
-					? premiere.message
-					: undefined);
-			throw new Error(typeof message === 'string' ? message : 'Ce déplacement a été refusé.');
+		const arrivee = cleDeRangement(destination);
+		const choisis = elements.flatMap((e) =>
+			e.type === 'dossier' && e.cible !== null ? [e.cible] : []
+		);
+		/* Ce qui est rangé dans un dossier du lot le suit déjà. */
+		const dossiers = choisis.filter(
+			(d) =>
+				cleDeRangement(parentDe(d)) !== arrivee && !choisis.some((c) => c !== d && estDans(d, c))
+		);
+		const notes = elements.flatMap((e) =>
+			e.type === 'note' &&
+			e.identifiant !== null &&
+			(e.cible === null ||
+				(cleDeRangement(e.cible) !== arrivee &&
+					!choisis.some((c) => e.cible !== null && estDans(e.cible, c))))
+				? [e.identifiant]
+				: []
+		);
+		if (dossiers.length === 0 && notes.length === 0) return;
+
+		const lot: LotADeplacer = { notes, dossiers, destination };
+		const restaurerLeRail = memoriserLeRail();
+		effacerLaSelection();
+		const fini = deposerUnLot(
+			resolve('/deplacement'),
+			lot,
+			relireApresDeplacement,
+			async (message) => {
+				await tick();
+				restaurerLeRail();
+				window.alert(message);
+			}
+		);
+		await tick();
+		restaurerLeRail(...changementsDAdresse(lot));
+		await fini;
+	}
+
+	/** Relit l'arborescence, et suit la page ouverte si son dossier a changé d'adresse. */
+	async function relireApresDeplacement(faits: readonly LotADeplacer[]): Promise<void> {
+		let adresse = page.url.pathname;
+		for (const { avant, apres } of faits.flatMap(changementsDAdresse)) {
+			if (adresse === avant || adresse.startsWith(`${avant}/`))
+				adresse = apres + adresse.slice(avant.length);
 		}
+		if (adresse === page.url.pathname) {
+			await invalidateAll();
+			return;
+		}
+		const restaurerLeRail = memoriserLeRail();
+		// L'adresse est produite par resolve dans changementsDAdresse.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		await goto(`${adresse}${page.url.search}${page.url.hash}`, {
+			invalidateAll: true,
+			noScroll: true,
+			replaceState: true
+		});
+		await tick();
+		restaurerLeRail();
 	}
 
 	async function deposerLElement(evenement: DragEvent, cible: CibleContextuelle): Promise<void> {
@@ -842,47 +941,19 @@
 		evenement.preventDefault();
 		evenement.stopPropagation();
 		const source = elementDeplace;
+		const elements = elementsDeplaces;
 		const destination = cible.cible;
-		cibleDeDepot = null;
+		/* La ligne saisie quitte sa place tout de suite : son `dragend` ne viendra pas. */
+		terminerLeDeplacement();
 		if (destination === null) return;
-
-		const memeDomaine =
-			source.cible?.univers === destination.univers &&
-			source.cible?.domaine === destination.domaine;
-		const origine = source.cible?.dossierAffiche.join(' › ') ?? '';
-		const destinationAffichee =
-			cible.type === 'domaine' ? '' : destination.dossierAffiche.join(' › ');
-		const parentDeLaSource = source.cible?.dossierAffiche.slice(0, -1).join(' › ') ?? '';
-		if (
-			source.type !== 'domaine' &&
-			memeDomaine &&
-			(source.type === 'note'
-				? origine === destinationAffichee
-				: parentDeLaSource === destinationAffichee)
-		) {
-			elementDeplace = null;
-			return;
-		}
-
-		if (source.type === 'note') {
-			const lot = notesDeplacees.length > 0 ? [...notesDeplacees] : [source];
-			try {
-				for (const note of lot) await deplacerUneNote(note, destination, cible);
-				notesSelectionnees = [];
-				ancreDeSelection = null;
-				await invalidateAll();
-			} catch (erreur) {
-				window.alert(erreur instanceof Error ? erreur.message : 'Le déplacement a échoué.');
-			} finally {
-				elementDeplace = null;
-				notesDeplacees = [];
-			}
+		if (source.type !== 'domaine' && cible.type !== 'univers') {
+			await deplacerLesElements(elements, destination);
 			return;
 		}
 
 		const formulaire = new FormData();
 		let adresse: string;
-		let adresseSource: string | null = null;
+		let adresseSource: string;
 		let adresseDestination: string;
 		if (source.type === 'domaine') {
 			if (source.cible === null) return;
@@ -901,30 +972,19 @@
 				univers: source.cible.univers,
 				domaine: source.cible.domaine
 			});
-		} else if (source.type === 'dossier') {
+		} else {
+			if (source.cible === null) return;
 			formulaire.set('nouveauNom', source.nom);
 			formulaire.set('destination-univers', destination.univers);
 			formulaire.set('destination-domaine', destination.domaine);
-			formulaire.set(
-				'destination-chemin',
-				cible.type === 'dossier' ? destination.chemin.join('/') : ''
-			);
-			adresse = adresseDeRenommage(source);
-			if (cible.type === 'univers' && source.cible !== null) {
-				formulaire.set(CHAMP_UNIVERS_CIBLE, source.cible.univers);
-				formulaire.set(CHAMP_DOMAINE_CIBLE, source.cible.domaine);
-				formulaire.set('source-chemin', source.cible.chemin.join('/'));
-				adresse = `${resolve('/console/domaines')}?/convertirEnDomaine`;
-			}
-			if (source.cible !== null)
-				adresseSource = resolve(ROUTE_DOSSIER, {
-					univers: source.cible.univers,
-					domaine: source.cible.domaine,
-					chemin: source.cible.chemin.join('/')
-				});
-		} else {
-			return;
+			formulaire.set('destination-chemin', '');
+			formulaire.set(CHAMP_UNIVERS_CIBLE, source.cible.univers);
+			formulaire.set(CHAMP_DOMAINE_CIBLE, source.cible.domaine);
+			formulaire.set('source-chemin', source.cible.chemin.join('/'));
+			adresse = `${resolve('/console/domaines')}?/convertirEnDomaine`;
+			adresseSource = adresseDeDossier(source.cible);
 		}
+		depotEnAttente = cleDeCible(cible);
 		try {
 			const reponse = await fetch(adresse, {
 				method: 'POST',
@@ -961,8 +1021,8 @@
 				});
 			}
 			if (
-				adresseSource !== null &&
-				(page.url.pathname === adresseSource || page.url.pathname.startsWith(`${adresseSource}/`))
+				page.url.pathname === adresseSource ||
+				page.url.pathname.startsWith(`${adresseSource}/`)
 			) {
 				let suite = page.url.pathname.slice(adresseSource.length);
 				if (source.type === 'dossier' && cible.type === 'univers' && suite !== '')
@@ -982,7 +1042,7 @@
 		} catch (erreur) {
 			window.alert(erreur instanceof Error ? erreur.message : 'Le déplacement a échoué.');
 		} finally {
-			elementDeplace = null;
+			depotEnAttente = null;
 		}
 	}
 
@@ -1062,8 +1122,9 @@
 
 	function terminerLeDeplacement(): void {
 		annulerLOuverture();
+		defilement.arreter();
 		elementDeplace = null;
-		notesDeplacees = [];
+		elementsDeplaces = [];
 		cibleDeDepot = null;
 	}
 
@@ -1084,28 +1145,30 @@
 	des enfants ; sinon un espaceur tient sa place, pour que les icônes s'alignent.
 -->
 {#snippet branche(n: NoeudRendu)}
+	{@const cible = cibleDeNoeud(n)}
+	{@const cle = cleDeCible(cible)}
 	<li data-cle={n.cle} data-ouvert={n.ouvert ? 'oui' : 'non'}>
 		<div
 			class="noeud"
 			role="group"
 			class:noeud--courant={n.page}
-			class:noeud--selectionne={noteSelectionnee(cibleDeNoeud(n))}
-			class:noeud--deplace={elementDeplace !== null &&
-				(cleDeCible(elementDeplace) === cleDeCible(cibleDeNoeud(n)) ||
-					noteDeplacee(cibleDeNoeud(n)))}
+			class:noeud--selectionne={clesChoisies.has(cle)}
+			class:noeud--deplace={clesDeplacees.has(cle)}
+			class:noeud--attente={clesEnAttente.has(cle)}
 			class:noeud--depot={cibleDeDepot === n.cle}
 			data-ouvert={n.ouvert ? 'oui' : undefined}
-			ondragover={(evenement) => survolerLaDestination(evenement, cibleDeNoeud(n), n.cle)}
+			data-selection={n.type === 'domaine' ? undefined : cle}
+			ondragover={(evenement) => survolerLaDestination(evenement, cible, n.cle)}
 			ondragleave={(evenement) => quitterLaDestination(evenement, n.cle)}
-			ondrop={(evenement) => deposerLElement(evenement, cibleDeNoeud(n))}
+			ondrop={(evenement) => deposerLElement(evenement, cible)}
 		>
 			{#if n.enfants.length}<button
 					class="noeud__chevron"
 					type="button"
 					aria-expanded={n.ouvert}
 					aria-label="Déplier {n.nom}"
-					ondragover={(evenement) => survolerLaDestination(evenement, cibleDeNoeud(n), n.cle)}
-					ondrop={(evenement) => deposerLElement(evenement, cibleDeNoeud(n))}
+					ondragover={(evenement) => survolerLaDestination(evenement, cible, n.cle)}
+					ondrop={(evenement) => deposerLElement(evenement, cible)}
 					><svg
 						width="10"
 						height="10"
@@ -1117,8 +1180,8 @@
 				>{:else}<span
 					class="noeud__vide"
 					role="group"
-					ondragover={(evenement) => survolerLaDestination(evenement, cibleDeNoeud(n), n.cle)}
-					ondrop={(evenement) => deposerLElement(evenement, cibleDeNoeud(n))}
+					ondragover={(evenement) => survolerLaDestination(evenement, cible, n.cle)}
+					ondrop={(evenement) => deposerLElement(evenement, cible)}
 				></span>{/if}<a
 				class="noeud__nom"
 				href={n.type === 'note'
@@ -1135,21 +1198,24 @@
 				aria-current={n.page ? 'page' : undefined}
 				draggable={ecriture &&
 					(n.type === 'note' || n.type === 'dossier' || (n.type === 'domaine' && admin))}
-				onclick={(evenement) => selectionnerLaNote(evenement, cibleDeNoeud(n))}
-				oncontextmenu={(evenement) => ouvrirLeMenu(evenement, cibleDeNoeud(n))}
-				ondragstart={(evenement) => commencerLeDeplacement(evenement, cibleDeNoeud(n))}
+				onclick={(evenement) => selectionnerAuClic(evenement, cible)}
+				oncontextmenu={(evenement) => ouvrirLeMenu(evenement, cible)}
+				ondragstart={(evenement) => commencerLeDeplacement(evenement, cible)}
 				ondragend={terminerLeDeplacement}
-				ondragover={(evenement) => survolerLaDestination(evenement, cibleDeNoeud(n), n.cle)}
-				ondrop={(evenement) => deposerLElement(evenement, cibleDeNoeud(n))}
+				ondragover={(evenement) => survolerLaDestination(evenement, cible, n.cle)}
+				ondrop={(evenement) => deposerLElement(evenement, cible)}
 				><Pictogramme
 					traits={iconeDeNoeud(n.type)}
 					taille="16"
 					boite="0 0 16 16"
 					epaisseur="1.4"
-				/>{@render texteRenommable(cibleDeNoeud(n))}{#if n.compte !== null}<span
-						class="noeud__compte">{n.compte}</span
+				/>{@render texteRenommable(cible)}{#if n.compte !== null}<span class="noeud__compte"
+						>{n.compte}</span
 					>{/if}</a
-			>{#if n.chargement}<span class="noeud__rouet" aria-label="Chargement"></span>{/if}
+			>{#if n.chargement || depotEnAttente === cle}<span
+					class="noeud__rouet"
+					aria-label="Chargement"
+				></span>{/if}
 		</div>
 		{#if n.enfants.length}
 			<ul>
@@ -1193,6 +1259,7 @@
 	class:rail--replie={replie}
 	class:rail--deplacement={elementDeplace !== null || cibleDeDepot !== null}
 	aria-label="Navigation principale"
+	ondragovercapture={survolerLeRail}
 	data-sveltekit-preload-data="tap"
 >
 	<!-- LA CROIX DU TIROIR — rendue toujours, visible sous 1024 px seulement, où le
@@ -1280,12 +1347,12 @@
 
 	<div class="rail__zone">
 		<div class="rail__titre etiq">Univers</div>
-		{#if notesSelectionnees.length > 0}<div class="rail__selection" role="status">
+		{#if selection.length > 0}<div class="rail__selection" role="status">
 				<span
-					>{notesSelectionnees.length}
-					{accord(notesSelectionnees.length, 'note sélectionnée', 'notes sélectionnées')}</span
+					>{selection.length}
+					{accord(selection.length, 'élément sélectionné', 'éléments sélectionnés')}</span
 				>
-				<button type="button" onclick={effacerLaSelectionDeNotes}>Effacer</button>
+				<button type="button" onclick={effacerLaSelection}>Effacer</button>
 			</div>{/if}
 		{#if arbre.length === 0}
 			<!-- LE VIDE NE SE DIT PAS PAREIL SELON QUI LE LIT : cette phrase envoyait
@@ -1375,7 +1442,10 @@
 								>{@render texteRenommable(cibleDUnivers(section))}{#if section.compte > 0}<span
 										class="noeud__compte">{section.compte}</span
 									>{/if}</a
-							>
+							>{#if depotEnAttente === cleDeCible(cibleDUnivers(section))}<span
+									class="noeud__rouet"
+									aria-label="Chargement"
+								></span>{/if}
 						</div>
 						{#if section.domaines.length}
 							<ul>

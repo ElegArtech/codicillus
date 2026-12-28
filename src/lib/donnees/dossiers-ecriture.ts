@@ -527,18 +527,7 @@ export async function renommerOuDeplacerUnDossier(
 
 	/* Le chemin d'arrivée est recomposé sur les lignes TELLES QU'ELLES SONT
 	   DÉSORMAIS, par la remontée de `rangement.ts` — jamais par une seconde. */
-	const idsDeLaBranche = new Set(plan.branche.map((d) => d.id));
-	const apres = plan.lignes.map((d) =>
-		idsDeLaBranche.has(d.id)
-			? {
-					...d,
-					domaineId: plan.destination.domaineId,
-					nom: d.id === dossier.id ? nom : d.nom,
-					parentId: d.id === dossier.id ? plan.destination.id : d.parentId,
-					profondeur: d.profondeur + plan.ecart
-				}
-			: d
-	);
+	const apres = lignesApresLeDeplacement(plan, nom);
 	return {
 		fait: true,
 		segments: segmentsAffiches(apres, dossier.id),
@@ -551,7 +540,7 @@ export async function renommerOuDeplacerUnDossier(
  * sous-dossier où l'appelant a été ramené à la lecture lui est soustrait, et gérer le
  * parent ne lui rend pas le droit de le déplacer ni de le détruire avec lui.
  */
-function brancheAdministree(
+export function brancheAdministree(
 	lignes: readonly LigneDeDossier[],
 	dossierId: string,
 	droit: (dossierId: string) => DroitDeDossier | null
@@ -563,17 +552,17 @@ export const BRANCHE_RESTREINTE =
 	'Un sous-dossier de cette branche ne vous est pas confié en gestion : la branche reste en place.';
 
 /** La clé du verrou qui sérialise les déplacements dans l'arborescence. */
-const VERROU_DE_L_ARBORESCENCE = 'codicillus:arborescence-des-dossiers';
+export const VERROU_DE_L_ARBORESCENCE = 'codicillus:arborescence-des-dossiers';
 
 /** Un déplacement refusé à la relecture de l'arbre, dans la transaction. */
-class DeplacementRefuse extends Error {
+export class DeplacementRefuse extends Error {
 	constructor(message: string) {
 		super(message);
 		this.name = 'DeplacementRefuse';
 	}
 }
 
-interface PlanDeDeplacement {
+export interface PlanDeDeplacement {
 	readonly lignes: readonly LigneDeDossier[];
 	readonly dossier: LigneDeDossier;
 	readonly destination: LigneDeDossier;
@@ -585,7 +574,7 @@ interface PlanDeDeplacement {
 }
 
 /** La forme d'un déplacement sur un état de l'arbre : un refus, ou ce qu'il faut écrire. */
-function planDuDeplacement(
+export function planDuDeplacement(
 	lignes: readonly LigneDeDossier[],
 	dossierId: string,
 	destinationId: string,
@@ -621,8 +610,27 @@ function planDuDeplacement(
 	};
 }
 
+/** L'arbre tel qu'il est une fois ce déplacement écrit. */
+export function lignesApresLeDeplacement(
+	plan: PlanDeDeplacement,
+	nom: string
+): readonly LigneDeDossier[] {
+	const idsDeLaBranche = new Set(plan.branche.map((d) => d.id));
+	return plan.lignes.map((d) =>
+		idsDeLaBranche.has(d.id)
+			? {
+					...d,
+					domaineId: plan.destination.domaineId,
+					nom: d.id === plan.dossier.id ? nom : d.nom,
+					parentId: d.id === plan.dossier.id ? plan.destination.id : d.parentId,
+					profondeur: d.profondeur + plan.ecart
+				}
+			: d
+	);
+}
+
 /** L'écriture d'un déplacement planifié, dans la transaction qui l'a planifié. */
-async function ecrireLeDeplacement(
+export async function ecrireLeDeplacement(
 	tx: Base,
 	plan: PlanDeDeplacement,
 	nom: string,

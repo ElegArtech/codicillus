@@ -357,18 +357,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-radius: var(--r-2); min-height: var(--h-enfant);
   font-size: var(--t-petit2); font-weight: var(--g-normal);
   color: var(--c-encre-2);
+  /* Maj + clic étend la sélection de lignes, pas celle du texte. */
+  user-select: none;
 }
 .noeud--univers {
   min-height: var(--h-univers);
   font-size: var(--t-ui); font-weight: var(--g-moyen); color: var(--c-encre);
 }
 .noeud:hover { background: var(--c-survol); }
-.noeud--selectionne {
+.noeud--selectionne,
+.noeud--selectionne:hover {
   background: var(--c-accent-voile);
   box-shadow: inset 3px 0 0 var(--c-accent);
 }
 .noeud--selectionne > .noeud__nom { color: var(--c-accent-fonce); font-weight: var(--g-fort); }
 .noeud--deplace { opacity: .45; }
+/* DÉJÀ À SA NOUVELLE PLACE, pas encore confirmé par le serveur. */
+.noeud--attente { opacity: .7; }
+/* L'étiquette d'un lot qu'on glisse. Elle n'existe que le temps d'en prendre l'image. */
+.rail__lot {
+  position: fixed; top: -100px; left: 0; padding: 4px 10px;
+  border-radius: var(--r-2); background: var(--c-accent); color: var(--c-fond);
+  font-size: var(--t-petit2); font-weight: var(--g-fort); white-space: nowrap;
+}
 .noeud--depot {
   background: var(--c-accent-voile);
   box-shadow: inset 0 0 0 1px var(--c-accent);

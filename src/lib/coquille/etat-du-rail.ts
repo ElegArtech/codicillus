@@ -1,14 +1,17 @@
 /** Conserve les branches et le défilement pendant le remplacement des données du rail. */
-export function memoriserLeRail(): (renommage?: { avant: string; apres: string }) => void {
+export function memoriserLeRail(): (
+	...renommages: readonly { avant: string; apres: string }[]
+) => void {
 	const rail = document.querySelector<HTMLElement>('.rail');
 	const defilement = rail?.scrollTop ?? 0;
-	const branches = new Map<string, boolean>();
+	const memorisees = new Map<string, boolean>();
 	for (const chevron of document.querySelectorAll('.rail .noeud__chevron')) {
 		const adresse = chevron.closest('.noeud')?.querySelector('a')?.getAttribute('href');
-		if (adresse) branches.set(adresse, chevron.getAttribute('aria-expanded') === 'true');
+		if (adresse) memorisees.set(adresse, chevron.getAttribute('aria-expanded') === 'true');
 	}
-	return (renommage) => {
-		if (renommage) {
+	return (...renommages) => {
+		const branches = new Map(memorisees);
+		for (const renommage of renommages) {
 			for (const [adresse, ouvert] of [...branches]) {
 				if (adresse === renommage.avant || adresse.startsWith(renommage.avant + '/')) {
 					branches.delete(adresse);
